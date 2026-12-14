@@ -1,0 +1,22 @@
+{
+  "matched_scene_inputs_and_truth": 80,
+  "radius_all_accepted_poses_bitwise_equal": true,
+  "radius_all_accepted_costs_bitwise_equal": true,
+  "source_snapshots_verified": true,
+  "numerical_tests_passed": 14,
+  "subdivisions_per_segment": 50,
+  "full_truth_validation_pose_count": 1101,
+  "browser_tests_passed": 6,
+  "http_viewer": {
+    "http_url": "http://127.0.0.1:42481/",
+    "scene_count": 20,
+    "viewer_entries": 100,
+    "viewer_trials": 140,
+    "http_reports_verified": 7,
+    "dataset_options_per_scene": 5,
+    "browser_errors": [],
+    "screenshot": "m20_3d_planner/outputs/center_ray_filter/viewer.png"
+  },
+  "ruff_f_checks": "passed",
+  "git_diff_check": "passed"
+}

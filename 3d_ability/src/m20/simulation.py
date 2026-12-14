@@ -21,11 +21,21 @@ class Reference:
     ddq: np.ndarray
 
 
-def timed_reference(robot, plan, hold=.4):
+def timed_reference(robot, plan, hold=.4, *, rolling_atlas=None):
     m = robot.model
     dt = m.opt.timestep
     time = np.arange(round((plan.duration+2*hold)/dt)+1)*dt
     pose, feet, contact = plan.sample(np.clip(time-hold, 0., plan.duration))
+    if rolling_atlas is not None and contact.all():
+        hits = rolling_atlas.contacts(feet[..., :2])
+        if (hits.patch < 0).any() or np.any(np.diff(hits.layer, axis=0)):
+            raise ValueError("discontinuous rolling support")
+        ds = np.linalg.norm(np.diff(feet[..., :2], axis=0), axis=2)
+        limits = rolling_atlas.lim
+        if np.any(abs(np.diff(hits.z, axis=0)) > limits.roll_dz+limits.mu*ds):
+            raise ValueError("rolling height jump")
+        feet = feet.copy()
+        feet[..., 2] = hits.z
     q = robot.positions(pose, feet)[0]
     dq = np.zeros((len(q), m.nv))
     for i in range(1, len(q)-1):

@@ -1,0 +1,47 @@
+{
+  "open_entry_flat_floor_channel_30deg": {
+    "scene": "open_entry_flat_floor_channel_30deg",
+    "method": "full",
+    "fps": 12,
+    "frames": 312,
+    "duration_seconds": 26,
+    "angle_scale": 1.0,
+    "geometry_scale": 1.0,
+    "rotation_convention": "Rz(yaw) Ry(pitch) Rx(roll)",
+    "source": "/home/nematrix/dakun_workspace/go2/m20_3d_planner/outputs/open_entry_channel_30deg",
+    "initial_sha256": "a5a121b9f1a4b38a35925b6f244b74c2af12085aef5c515c47b4345f0cb68e91",
+    "final_sha256": "7498e64d10b4021f2e08cfae7ee54ddc42eff2f909c6d4a4ca0f360a719f4d43",
+    "display_phases_seconds": {
+      "initial": 1,
+      "optimizer_snapshots": 7,
+      "optimized_hold": 1,
+      "peak_attitude": 3,
+      "trajectory_playback": 12,
+      "worst_clearance": 2
+    },
+    "peak_pose": [
+      0.09667685059820294,
+      0.04820706664890331,
+      0.28,
+      0.5220002923605316,
+      0.0010557827613360271,
+      -0.00159581130286708
+    ],
+    "peak_validation_index": 600,
+    "worst_clearance_m": 0.02925255017783891,
+    "maximum_absolute_rpy_deg": [
+      29.90841365685353,
+      18.777856856297937,
+      4.5070721568101595
+    ],
+    "verification": {
+      "scene": "open_entry_flat_floor_channel_30deg",
+      "mode": "full",
+      "accepted_iterations": 300,
+      "cloud_sha256": "27eb416c25e93e406298d932b37fe6146addd87453bc6ca2392b611e2fc1c396",
+      "maximum_final_pose_difference": 0.0,
+      "verified_against_original": true
+    },
+    "file": "open_entry_flat_floor_channel_30deg.mp4"
+  }
+}

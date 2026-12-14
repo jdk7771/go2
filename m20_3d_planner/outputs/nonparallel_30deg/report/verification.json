@@ -1,0 +1,69 @@
+{
+  "snapshots": [
+    {
+      "scene": "flat_floor_sloped_ceiling_30deg",
+      "mode": "translation",
+      "accepted_iterations": 104,
+      "cloud_sha256": "4fdc52427d79db725d5aef0031a7186691e104398912d2d663df4498a32cd318",
+      "maximum_final_pose_difference": 0.0,
+      "verified_against_original": true
+    },
+    {
+      "scene": "flat_floor_sloped_ceiling_30deg",
+      "mode": "translation_yaw",
+      "accepted_iterations": 256,
+      "cloud_sha256": "4fdc52427d79db725d5aef0031a7186691e104398912d2d663df4498a32cd318",
+      "maximum_final_pose_difference": 0.0,
+      "verified_against_original": true
+    },
+    {
+      "scene": "flat_floor_sloped_ceiling_30deg",
+      "mode": "full",
+      "accepted_iterations": 300,
+      "cloud_sha256": "4fdc52427d79db725d5aef0031a7186691e104398912d2d663df4498a32cd318",
+      "maximum_final_pose_difference": 0.0,
+      "verified_against_original": true
+    },
+    {
+      "scene": "flat_ceiling_bent_floor_30deg",
+      "mode": "translation",
+      "accepted_iterations": 278,
+      "cloud_sha256": "d3dbae5ef548d1fa550bca9b11201f5fcc6caa1e070d873ff99d7c98e2848d16",
+      "maximum_final_pose_difference": 0.0,
+      "verified_against_original": true
+    },
+    {
+      "scene": "flat_ceiling_bent_floor_30deg",
+      "mode": "translation_yaw",
+      "accepted_iterations": 300,
+      "cloud_sha256": "d3dbae5ef548d1fa550bca9b11201f5fcc6caa1e070d873ff99d7c98e2848d16",
+      "maximum_final_pose_difference": 0.0,
+      "verified_against_original": true
+    },
+    {
+      "scene": "flat_ceiling_bent_floor_30deg",
+      "mode": "full",
+      "accepted_iterations": 300,
+      "cloud_sha256": "d3dbae5ef548d1fa550bca9b11201f5fcc6caa1e070d873ff99d7c98e2848d16",
+      "maximum_final_pose_difference": 0.0,
+      "verified_against_original": true
+    }
+  ],
+  "no_scene_initialization": true,
+  "original_seeds_preserved": {
+    "flat_floor_sloped_ceiling_30deg": 1017,
+    "flat_ceiling_bent_floor_30deg": 1018
+  },
+  "numerical_and_browser_tests_passed": 12,
+  "old_scene_truth_and_clouds_unchanged": 17,
+  "http_viewer": "http://127.0.0.1:37147/",
+  "video_count": 2,
+  "video_format": {
+    "codec": "H264",
+    "width": 1920,
+    "height": 1080,
+    "duration_seconds": 26,
+    "fps": 12
+  },
+  "full_video_decode_verified": true
+}

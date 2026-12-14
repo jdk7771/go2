@@ -1,0 +1,142 @@
+{
+  "started_at": "2026-11-09T13:51:08.079232+08:00",
+  "robot": {
+    "kind": "recorded_robot_geometry_replay",
+    "reference": "/home/nematrix/dakun_workspace/go2/m20_3d_planner/robot.json",
+    "reference_sha256": "8aefdc5b38c8061751ad1e6c8c07d9d6cae32e8e245acee091e8cd0d811b7df1",
+    "original_urdf": "/home/jiang/m20-repro/src/rl_training/deep_robotics_model/M20/urdf/M20.urdf",
+    "original_config": "/home/jiang/m20-repro/src/rl_training/source/rl_training/rl_training/tasks/manager_based/locomotion/velocity/config/wheeled/deeprobotics_m20/rough_env_cfg.py",
+    "note": "Robot constants only; source URDF/config are not present or independently revalidated.",
+    "body_size_m": [
+      0.75,
+      0.23,
+      0.14000000509617255
+    ],
+    "nominal_height_m": 0.4,
+    "base_mass_kg": 15.882
+  },
+  "initialization": "uniform_straight_zero_angles",
+  "initial_sha256": "a5a121b9f1a4b38a35925b6f244b74c2af12085aef5c515c47b4345f0cb68e91",
+  "modes": [
+    "translation",
+    "translation_yaw",
+    "full"
+  ],
+  "maxiter": 300,
+  "workers": 1,
+  "ftol": 2e-09,
+  "gtol": 0.0001,
+  "maxls": 60,
+  "target_clearance_m": 0.02,
+  "activation_distance_m": 0.047,
+  "weights": {
+    "collision_stiffness": 1600000.0,
+    "path_xy": 18.0,
+    "height": 32.0,
+    "attitude": 0.3,
+    "velocity_translation": 8.0,
+    "acceleration_translation": 110.0,
+    "velocity_rotation": 1.5,
+    "acceleration_rotation": 20.0
+  },
+  "validation_subdivisions": 50,
+  "python": "3.11.18 (main, Oct 26 2026, 11:35:17) [GCC 15.3.0]",
+  "numpy": "2.4.6",
+  "scipy": "1.17.1",
+  "matplotlib": "3.11.2",
+  "platform": "Linux-6.8.0-138-generic-x86_64-with-glibc2.35",
+  "script_sha256": "d46a2265063b30f7f89e7bb6e75f01728e4b1b98d354cae7014d26c935af9043",
+  "core_sha256": "ca9b697efa592f5ec7b22b8fe06d45da9fe1d42415d925bcb32723d2020e4948",
+  "suite_sha256": "cba261c9a9c21d0417ed9db64e2e3434dc355282916434e5f9ef9b43e4c0b5ba",
+  "truth_used_for_planning": false,
+  "scene_hints_used_for_initialization": false,
+  "scene_seeds": {
+    "open_entry_flat_floor_channel_30deg": 1019
+  },
+  "scenes": {
+    "open_entry_flat_floor_channel_30deg": {
+      "family": "open_entry_channel",
+      "params": {
+        "description": "从入口前空旷区域进入窄通道，再离开通道：地面始终水平，顶板沿左右方向倾斜 30°，两侧为竖直壁。统一初值 z=0.4 m、roll=0°，观察能否同时降高和侧倾。",
+        "roof_slope_deg": 30.0,
+        "roof_intercept_m": 0.38,
+        "x_extent_m": [
+          -0.35,
+          0.62
+        ],
+        "side_inner_y_m": [
+          -0.22,
+          0.22
+        ],
+        "side_wall_height_m": 0.8,
+        "ground_height_m": 0.0,
+        "default_view": "iso",
+        "default_zoom": 1.0,
+        "cross_section": [
+          {
+            "label": "水平地面",
+            "color": "#a46b35",
+            "yz": [
+              [
+                -0.6,
+                0.0
+              ],
+              [
+                0.6,
+                0.0
+              ]
+            ]
+          },
+          {
+            "label": "30° 顶板下表面",
+            "color": "#7252b5",
+            "yz": [
+              [
+                -0.22,
+                0.2529829407782823
+              ],
+              [
+                0.22,
+                0.5070170592217177
+              ]
+            ]
+          },
+          {
+            "label": "竖直侧壁",
+            "color": "#617586",
+            "yz": [
+              [
+                -0.22,
+                0.0
+              ],
+              [
+                -0.22,
+                0.8
+              ]
+            ]
+          },
+          {
+            "label": "竖直侧壁",
+            "color": "#617586",
+            "yz": [
+              [
+                0.22,
+                0.0
+              ],
+              [
+                0.22,
+                0.8
+              ]
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "source_files": {
+    "core.py": "ca9b697efa592f5ec7b22b8fe06d45da9fe1d42415d925bcb32723d2020e4948",
+    "scenes.py": "cba261c9a9c21d0417ed9db64e2e3434dc355282916434e5f9ef9b43e4c0b5ba",
+    "settings.py": "27cd4a55a1930ed40acb34747b7a639e2b2458f27dbad4b6bd1ecc64eb024726",
+    "experiment.py": "d46a2265063b30f7f89e7bb6e75f01728e4b1b98d354cae7014d26c935af9043"
+  }
+}

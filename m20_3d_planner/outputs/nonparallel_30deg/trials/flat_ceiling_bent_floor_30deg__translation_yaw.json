@@ -1,0 +1,28 @@
+{
+  "scene": "flat_ceiling_bent_floor_30deg",
+  "mode": "translation_yaw",
+  "optimizer": {
+    "formal_success": false,
+    "message": "STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT",
+    "iterations": 300,
+    "evaluations": 316,
+    "initial_cost": 3659.446916880493,
+    "final_cost": 174.0984473600323,
+    "gradient_inf_norm": 61.50109762025287,
+    "projected_gradient_inf_norm": 0.5825858675136979,
+    "tail_iteration_count": 50,
+    "tail_cost_drop": 0.18064477113071575,
+    "tail_relative_cost_drop": 0.001036525775534577,
+    "wall_seconds": 15.151289022003766,
+    "cpu_seconds": 15.132480836,
+    "mode": "translation_yaw",
+    "free_dimensions": [
+      0,
+      1,
+      2,
+      5
+    ]
+  },
+  "initial_sha256": "a5a121b9f1a4b38a35925b6f244b74c2af12085aef5c515c47b4345f0cb68e91",
+  "cloud_sha256": "d3dbae5ef548d1fa550bca9b11201f5fcc6caa1e070d873ff99d7c98e2848d16"
+}

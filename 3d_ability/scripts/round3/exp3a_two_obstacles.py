@@ -25,7 +25,7 @@ from quadric_map.scenes import xy_grid
 from quadric_map.stance import Atlas
 import sys
 
-SCRIPTS_DIR = Path("/home/jiang/my_ws/go2/3d_ability/scripts")
+SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 from probe_rolling_turn import check_rim, rolling_reference  # noqa: E402
@@ -51,7 +51,7 @@ def smooth7_deriv(u):
     return 140.0 * u**3 * (1.0 - u) ** 3
 
 
-def build_two_obstacle_scene(mirror: int, d_gap: float | None):
+def build_two_obstacle_scene(mirror: int, d_gap: float | None, *, second_y_m=.077):
     """Build matched point cloud and MuJoCo boxes for Obstacle 1 (+ optional Obstacle 2)."""
     floor_xy = xy_grid((-1.8, 3.2, -1.5, 1.5), 0.03)
     parts = [np.column_stack((floor_xy, np.zeros(len(floor_xy))))]
@@ -67,7 +67,7 @@ def build_two_obstacle_scene(mirror: int, d_gap: float | None):
         # Obstacle 2: 4 x 5 x 9 cm box directly on the bypass-lane wheel track y_obs2 = +0.077 * mirror
         # (-0.15 + 0.227 = +0.077), which is completely straddled (15 cm clear) when robot is at y = 0.0!
         x2 = X_MID + d_gap
-        y2 = 0.077 * mirror
+        y2 = second_y_m * mirror
         b2_xy = xy_grid((x2 - 0.02, x2 + 0.02, y2 - 0.025, y2 + 0.025), 0.01)
         parts.append(np.column_stack((b2_xy, np.full(len(b2_xy), 0.09))))
         boxes.append(([x2, y2, 0.045], [0.02, 0.025, 0.045]))

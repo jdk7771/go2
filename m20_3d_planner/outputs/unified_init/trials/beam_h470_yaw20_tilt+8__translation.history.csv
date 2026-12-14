@@ -1,0 +1,2 @@
+iteration,cost,gradient_inf_norm,projected_gradient_inf_norm,minimum_base_z_m,max_abs_roll_deg,max_abs_pitch_deg,max_abs_yaw_deg
+0,1.229090909090909,7.505107646466058e-14,7.505107646466058e-14,0.4,0.0,0.0,0.0

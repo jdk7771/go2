@@ -1,0 +1,28 @@
+{
+  "scene": "asymmetric_overhang_slalom",
+  "mode": "translation_yaw",
+  "optimizer": {
+    "formal_success": true,
+    "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+    "iterations": 277,
+    "evaluations": 283,
+    "initial_cost": 544.6992456858594,
+    "final_cost": 2.504728346021301,
+    "gradient_inf_norm": 0.0005693450858855198,
+    "projected_gradient_inf_norm": 0.0005693450858855198,
+    "tail_iteration_count": 50,
+    "tail_cost_drop": 2.7420241912601284e-06,
+    "tail_relative_cost_drop": 1.0947379558417195e-06,
+    "wall_seconds": 8.422693005006295,
+    "cpu_seconds": 8.407651970000003,
+    "mode": "translation_yaw",
+    "free_dimensions": [
+      0,
+      1,
+      2,
+      5
+    ]
+  },
+  "initial_sha256": "a5a121b9f1a4b38a35925b6f244b74c2af12085aef5c515c47b4345f0cb68e91",
+  "cloud_sha256": "6fafaaa825fa97c7ce9fb737688012185638c39377966d5773ddc007b63cbca2"
+}

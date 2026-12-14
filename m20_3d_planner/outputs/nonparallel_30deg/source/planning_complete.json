@@ -1,0 +1,172 @@
+[
+  {
+    "scene": "flat_floor_sloped_ceiling_30deg",
+    "mode": "translation",
+    "optimizer": {
+      "formal_success": true,
+      "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+      "iterations": 104,
+      "evaluations": 117,
+      "initial_cost": 12901.310970169941,
+      "final_cost": 6.38158317978996,
+      "gradient_inf_norm": 0.3049379391991063,
+      "projected_gradient_inf_norm": 0.0013048163001375679,
+      "tail_iteration_count": 50,
+      "tail_cost_drop": 0.00019611519423978763,
+      "tail_relative_cost_drop": 3.0730488344202945e-05,
+      "wall_seconds": 3.9102401210111566,
+      "cpu_seconds": 3.895417452,
+      "mode": "translation",
+      "free_dimensions": [
+        0,
+        1,
+        2
+      ]
+    },
+    "initial_sha256": "a5a121b9f1a4b38a35925b6f244b74c2af12085aef5c515c47b4345f0cb68e91",
+    "cloud_sha256": "4fdc52427d79db725d5aef0031a7186691e104398912d2d663df4498a32cd318"
+  },
+  {
+    "scene": "flat_floor_sloped_ceiling_30deg",
+    "mode": "translation_yaw",
+    "optimizer": {
+      "formal_success": true,
+      "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+      "iterations": 256,
+      "evaluations": 268,
+      "initial_cost": 12901.310970169941,
+      "final_cost": 5.618255284725438,
+      "gradient_inf_norm": 0.002162706462003894,
+      "projected_gradient_inf_norm": 0.002162706462003894,
+      "tail_iteration_count": 50,
+      "tail_cost_drop": 2.4848088564510817e-06,
+      "tail_relative_cost_drop": 4.422739145087412e-07,
+      "wall_seconds": 9.177601350005716,
+      "cpu_seconds": 9.152759928000002,
+      "mode": "translation_yaw",
+      "free_dimensions": [
+        0,
+        1,
+        2,
+        5
+      ]
+    },
+    "initial_sha256": "a5a121b9f1a4b38a35925b6f244b74c2af12085aef5c515c47b4345f0cb68e91",
+    "cloud_sha256": "4fdc52427d79db725d5aef0031a7186691e104398912d2d663df4498a32cd318"
+  },
+  {
+    "scene": "flat_floor_sloped_ceiling_30deg",
+    "mode": "full",
+    "optimizer": {
+      "formal_success": false,
+      "message": "STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT",
+      "iterations": 300,
+      "evaluations": 313,
+      "initial_cost": 12901.310970169941,
+      "final_cost": 3.893806958989954,
+      "gradient_inf_norm": 0.1345840002316753,
+      "projected_gradient_inf_norm": 0.1345840002316753,
+      "tail_iteration_count": 50,
+      "tail_cost_drop": 0.008507396775250697,
+      "tail_relative_cost_drop": 0.0021800900695460456,
+      "wall_seconds": 10.950344548997236,
+      "cpu_seconds": 10.942413016000001,
+      "mode": "full",
+      "free_dimensions": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    "initial_sha256": "a5a121b9f1a4b38a35925b6f244b74c2af12085aef5c515c47b4345f0cb68e91",
+    "cloud_sha256": "4fdc52427d79db725d5aef0031a7186691e104398912d2d663df4498a32cd318"
+  },
+  {
+    "scene": "flat_ceiling_bent_floor_30deg",
+    "mode": "translation",
+    "optimizer": {
+      "formal_success": true,
+      "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+      "iterations": 278,
+      "evaluations": 289,
+      "initial_cost": 3659.446916880493,
+      "final_cost": 178.07798677531244,
+      "gradient_inf_norm": 62.48335900538003,
+      "projected_gradient_inf_norm": 0.11983306901949625,
+      "tail_iteration_count": 50,
+      "tail_cost_drop": 0.0003067377248271441,
+      "tail_relative_cost_drop": 1.7224880066850349e-06,
+      "wall_seconds": 13.214359134988626,
+      "cpu_seconds": 13.199891172,
+      "mode": "translation",
+      "free_dimensions": [
+        0,
+        1,
+        2
+      ]
+    },
+    "initial_sha256": "a5a121b9f1a4b38a35925b6f244b74c2af12085aef5c515c47b4345f0cb68e91",
+    "cloud_sha256": "d3dbae5ef548d1fa550bca9b11201f5fcc6caa1e070d873ff99d7c98e2848d16"
+  },
+  {
+    "scene": "flat_ceiling_bent_floor_30deg",
+    "mode": "translation_yaw",
+    "optimizer": {
+      "formal_success": false,
+      "message": "STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT",
+      "iterations": 300,
+      "evaluations": 316,
+      "initial_cost": 3659.446916880493,
+      "final_cost": 174.0984473600323,
+      "gradient_inf_norm": 61.50109762025287,
+      "projected_gradient_inf_norm": 0.5825858675136979,
+      "tail_iteration_count": 50,
+      "tail_cost_drop": 0.18064477113071575,
+      "tail_relative_cost_drop": 0.001036525775534577,
+      "wall_seconds": 15.151289022003766,
+      "cpu_seconds": 15.132480836,
+      "mode": "translation_yaw",
+      "free_dimensions": [
+        0,
+        1,
+        2,
+        5
+      ]
+    },
+    "initial_sha256": "a5a121b9f1a4b38a35925b6f244b74c2af12085aef5c515c47b4345f0cb68e91",
+    "cloud_sha256": "d3dbae5ef548d1fa550bca9b11201f5fcc6caa1e070d873ff99d7c98e2848d16"
+  },
+  {
+    "scene": "flat_ceiling_bent_floor_30deg",
+    "mode": "full",
+    "optimizer": {
+      "formal_success": false,
+      "message": "STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT",
+      "iterations": 300,
+      "evaluations": 317,
+      "initial_cost": 3659.446916880493,
+      "final_cost": 175.19624540405587,
+      "gradient_inf_norm": 61.213170400316095,
+      "projected_gradient_inf_norm": 0.8133600193768988,
+      "tail_iteration_count": 50,
+      "tail_cost_drop": 0.5049826958850758,
+      "tail_relative_cost_drop": 0.0028740988400936824,
+      "wall_seconds": 14.831019559991546,
+      "cpu_seconds": 14.814638179000003,
+      "mode": "full",
+      "free_dimensions": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    "initial_sha256": "a5a121b9f1a4b38a35925b6f244b74c2af12085aef5c515c47b4345f0cb68e91",
+    "cloud_sha256": "d3dbae5ef548d1fa550bca9b11201f5fcc6caa1e070d873ff99d7c98e2848d16"
+  }
+]

@@ -1,0 +1,314 @@
+{
+  "tilted_corridor_30deg": {
+    "file": "corridor_roll.mp4",
+    "original_verification": {
+      "scene": "tilted_corridor_30deg",
+      "method": "full",
+      "fps": 18,
+      "frames": 468,
+      "duration_seconds": 26,
+      "angle_scale": 1.0,
+      "geometry_scale": 1.0,
+      "rotation_convention": "Rz(yaw) Ry(pitch) Rx(roll)",
+      "source": "/home/nematrix/dakun_workspace/go2/m20_3d_planner/results/unified_init",
+      "initial_sha256": "a5a121b9f1a4b38a35925b6f244b74c2af12085aef5c515c47b4345f0cb68e91",
+      "final_sha256": "7ec521547536b0ec0fa99880a6b799bf3d320ee521cd4a67a24408acdbf47f6c",
+      "display_phases_seconds": {
+        "initial": 1,
+        "optimizer_snapshots": 7,
+        "optimized_hold": 1,
+        "peak_attitude": 3,
+        "trajectory_playback": 12,
+        "worst_clearance": 2
+      },
+      "peak_pose": [
+        -0.7990909090909091,
+        0.08759320843061162,
+        0.4495276455038088,
+        0.5305613582093238,
+        0.008741895792720895,
+        -0.025651496361643378
+      ],
+      "peak_validation_index": 250,
+      "worst_clearance_m": -0.0012673775791485348,
+      "maximum_absolute_rpy_deg": [
+        30.39892659812291,
+        10.176928231324098,
+        18.0
+      ],
+      "verified_original_replay": {
+        "scene": "tilted_corridor_30deg",
+        "experiment": "/home/nematrix/dakun_workspace/go2/m20_3d_planner/results/unified_init",
+        "phases": [
+          "accepted_optimizer_iterations",
+          "final_trajectory_playback",
+          "worst_clearance_inspection"
+        ],
+        "cloud_sha256": "522c3f3d990a2f419715bc26562b572e31ec1ebe4458b4545f51a4852fcfba0d",
+        "trials": {
+          "translation": {
+            "accepted_iterations": 51,
+            "maximum_final_pose_difference": 0.0,
+            "final_cost": 2912.880331778561,
+            "verified_against_original": true
+          },
+          "translation_yaw": {
+            "accepted_iterations": 300,
+            "maximum_final_pose_difference": 0.0,
+            "final_cost": 2834.3054325766793,
+            "verified_against_original": true
+          },
+          "full": {
+            "accepted_iterations": 300,
+            "maximum_final_pose_difference": 0.0,
+            "final_cost": 771.7438751101978,
+            "verified_against_original": true
+          }
+        }
+      },
+      "preview_poses": {
+        "initial": [
+          0.0,
+          0.0,
+          0.4,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "optimized": [
+          -0.0681112546326493,
+          -0.08866807213507259,
+          0.34835792445321906,
+          0.5097162170619571,
+          0.13486253944607426,
+          -0.23809195819098908
+        ],
+        "peak_attitude": [
+          -0.7990909090909091,
+          0.08759320843061162,
+          0.4495276455038088,
+          0.5305613582093238,
+          0.008741895792720895,
+          -0.025651496361643378
+        ],
+        "worst_clearance": [
+          0.9929090909090911,
+          -0.06980801969181388,
+          0.3590669122692496,
+          0.40500566897421597,
+          -0.08042511187243129,
+          0.028209033676985767
+        ]
+      },
+      "video": "tilted_corridor_30deg_attitude.mp4"
+    }
+  },
+  "asymmetric_overhang_slalom": {
+    "file": "asymmetric_rotation.mp4",
+    "original_verification": {
+      "scene": "asymmetric_overhang_slalom",
+      "method": "full",
+      "fps": 18,
+      "frames": 468,
+      "duration_seconds": 26,
+      "angle_scale": 1.0,
+      "geometry_scale": 1.0,
+      "rotation_convention": "Rz(yaw) Ry(pitch) Rx(roll)",
+      "source": "/home/nematrix/dakun_workspace/go2/m20_3d_planner/results/unified_init",
+      "initial_sha256": "a5a121b9f1a4b38a35925b6f244b74c2af12085aef5c515c47b4345f0cb68e91",
+      "final_sha256": "e11499ccfa18b482b4897897aa7a623a332503da315e7e0cb41e41559d709591",
+      "display_phases_seconds": {
+        "initial": 1,
+        "optimizer_snapshots": 7,
+        "optimized_hold": 1,
+        "peak_attitude": 3,
+        "trajectory_playback": 12,
+        "worst_clearance": 2
+      },
+      "peak_pose": [
+        0.712118281177956,
+        0.10670070999446772,
+        0.3733666525808685,
+        0.42034718244515407,
+        -0.04520849225008343,
+        -0.03137603332907196
+      ],
+      "peak_validation_index": 850,
+      "worst_clearance_m": 0.041764209492085945,
+      "maximum_absolute_rpy_deg": [
+        24.084119484322937,
+        3.969732191629267,
+        11.020346635289622
+      ],
+      "verified_original_replay": {
+        "scene": "asymmetric_overhang_slalom",
+        "experiment": "/home/nematrix/dakun_workspace/go2/m20_3d_planner/results/unified_init",
+        "phases": [
+          "accepted_optimizer_iterations",
+          "final_trajectory_playback",
+          "worst_clearance_inspection"
+        ],
+        "cloud_sha256": "6fafaaa825fa97c7ce9fb737688012185638c39377966d5773ddc007b63cbca2",
+        "trials": {
+          "translation": {
+            "accepted_iterations": 173,
+            "maximum_final_pose_difference": 0.0,
+            "final_cost": 22.354700146885108,
+            "verified_against_original": true
+          },
+          "translation_yaw": {
+            "accepted_iterations": 277,
+            "maximum_final_pose_difference": 0.0,
+            "final_cost": 2.504728346021301,
+            "verified_against_original": true
+          },
+          "full": {
+            "accepted_iterations": 300,
+            "maximum_final_pose_difference": 0.0,
+            "final_cost": 2.4158772499358623,
+            "verified_against_original": true
+          }
+        }
+      },
+      "preview_poses": {
+        "initial": [
+          0.0,
+          0.0,
+          0.4,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "optimized": [
+          -0.0035586698004596274,
+          -0.013002624137072443,
+          0.3939593548766833,
+          0.13281368213859315,
+          0.05147589577985597,
+          0.1576316965901946
+        ],
+        "peak_attitude": [
+          0.712118281177956,
+          0.10670070999446772,
+          0.3733666525808685,
+          0.42034718244515407,
+          -0.04520849225008343,
+          -0.03137603332907196
+        ],
+        "worst_clearance": [
+          -0.20038823805865214,
+          -0.03993459885262114,
+          0.3998778146686254,
+          0.0512427870157342,
+          0.04091870589003184,
+          0.08179115318025727
+        ]
+      },
+      "video": "asymmetric_overhang_slalom_attitude.mp4"
+    }
+  },
+  "beam_h430_yaw00_tilt+0": {
+    "file": "low_beam.mp4",
+    "original_verification": {
+      "scene": "beam_h430_yaw00_tilt+0",
+      "method": "full",
+      "fps": 18,
+      "frames": 468,
+      "duration_seconds": 26,
+      "angle_scale": 1.0,
+      "geometry_scale": 1.0,
+      "rotation_convention": "Rz(yaw) Ry(pitch) Rx(roll)",
+      "source": "/home/nematrix/dakun_workspace/go2/m20_3d_planner/results/unified_init",
+      "initial_sha256": "a5a121b9f1a4b38a35925b6f244b74c2af12085aef5c515c47b4345f0cb68e91",
+      "final_sha256": "19d9243afb4d37728e89ac2ae7cab4337cd36d0f7045fd95ee7769c1d5452385",
+      "display_phases_seconds": {
+        "initial": 1,
+        "optimizer_snapshots": 7,
+        "optimized_hold": 1,
+        "peak_attitude": 3,
+        "trajectory_playback": 12,
+        "worst_clearance": 2
+      },
+      "peak_pose": [
+        -0.48065641388561825,
+        -0.000587609708147401,
+        0.3654188753024775,
+        -0.011216283657507167,
+        0.17532260283094958,
+        0.0031315429644393376
+      ],
+      "peak_validation_index": 350,
+      "worst_clearance_m": 0.04432529067948636,
+      "maximum_absolute_rpy_deg": [
+        0.7502857431396759,
+        10.04524519546179,
+        0.19525019111246378
+      ],
+      "verified_original_replay": {
+        "scene": "beam_h430_yaw00_tilt+0",
+        "experiment": "/home/nematrix/dakun_workspace/go2/m20_3d_planner/results/unified_init",
+        "phases": [
+          "accepted_optimizer_iterations",
+          "final_trajectory_playback",
+          "worst_clearance_inspection"
+        ],
+        "cloud_sha256": "14d2f21d9f854b0da4037b35a05238c5c603c4fc89241fda6a84090dd5f61526",
+        "trials": {
+          "translation": {
+            "accepted_iterations": 115,
+            "maximum_final_pose_difference": 0.0,
+            "final_cost": 2.7624786333068694,
+            "verified_against_original": true
+          },
+          "translation_yaw": {
+            "accepted_iterations": 300,
+            "maximum_final_pose_difference": 0.0,
+            "final_cost": 2.762471328177228,
+            "verified_against_original": true
+          },
+          "full": {
+            "accepted_iterations": 300,
+            "maximum_final_pose_difference": 0.0,
+            "final_cost": 2.24037787708449,
+            "verified_against_original": true
+          }
+        }
+      },
+      "preview_poses": {
+        "initial": [
+          0.0,
+          0.0,
+          0.4,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "optimized": [
+          0.00015390198046351866,
+          -0.00042704322642329244,
+          0.31015607587903266,
+          -0.0024387909152852635,
+          -0.0011321103794014497,
+          0.003407758700060663
+        ],
+        "peak_attitude": [
+          -0.48065641388561825,
+          -0.000587609708147401,
+          0.3654188753024775,
+          -0.011216283657507167,
+          0.17532260283094958,
+          0.0031315429644393376
+        ],
+        "worst_clearance": [
+          -0.18725515528587922,
+          -0.0007792167830891503,
+          0.31594774560383954,
+          -0.0068768297796902075,
+          0.09005750390987283,
+          0.0032561979260341467
+        ]
+      },
+      "video": "beam_h430_yaw00_tilt+0_attitude.mp4"
+    }
+  }
+}

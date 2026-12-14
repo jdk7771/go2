@@ -34,20 +34,24 @@ def smooth(u):
     return u**3 * (10 - 15*u + 6*u**2)
 
 
-def shape(x, start, gate, offset):
+def shape(x, start, gate, offset, *, goal_x=GOAL_X, return_interval=None):
     """Two lane changes with zero first through third derivatives at joins."""
-    span = np.where(x < 0., -gate-start, GOAL_X-gate)
-    u = np.clip((abs(x)-gate)/span, 0., 1.)
+    begin, end = (gate, goal_x) if return_interval is None else return_interval
+    if not start < -gate < 0 < begin < end <= goal_x:
+        raise ValueError("invalid lane change intervals")
+    span = np.where(x < 0., -gate-start, end-begin)
+    u = np.clip(np.where(x < 0., -x-gate, x-begin)/span, 0., 1.)
     y = offset*(u**4*(35+u*(-84+u*(70-20*u)))-1)
     slope = offset*140*u**3*(1-u)**3*np.sign(x)/span
     return y, np.arctan(slope)
 
 
-def bypass(robot, start, gate, offset, initial, approach):
-    """Stay at the approach wheelbase until straight, then recover nominal stance."""
+def bypass(robot, start, gate, offset, initial, approach, *, goal_x=GOAL_X, hold_s=.4,
+           return_interval=None):
+    """With an explicit return interval keep both bends at the same wheelbase."""
     dt = robot.model.opt.timestep
-    grid = np.linspace(start, GOAL_X, 5001)
-    _, yaw = shape(grid, start, gate, offset)
+    grid = np.linspace(start, goal_x, 5001)
+    _, yaw = shape(grid, start, gate, offset, goal_x=goal_x, return_interval=return_interval)
     cfg = Settings()
     pace = np.hypot(1/(cfg.roll_speed*np.cos(yaw)), np.gradient(yaw, grid)/cfg.yaw_rate)
     schedule = cumulative_trapezoid(pace, x=grid, initial=0.)
@@ -60,13 +64,17 @@ def bypass(robot, start, gate, offset, initial, approach):
     x = np.interp(clock*schedule[-1]/(t[-1]-ramp), schedule, grid)
     nominal = robot.hips[0, 0]
     half = nominal + approach*(1-smooth(np.clip((x+gate)/(2*gate), 0., 1.)))
+    if return_interval is not None and approach:
+        recovery = np.linspace(0., 1., round(PREPARE/dt)+1)[1:]
+        half = np.r_[np.full_like(x, nominal+approach), nominal+approach*(1-smooth(recovery))]
+        x = np.r_[x, np.full_like(recovery, goal_x)]
     if initial != approach:
         prep = np.linspace(0., 1., round(PREPARE/dt), endpoint=False)
         half = np.r_[nominal+initial+(approach-initial)*smooth(prep), half]
         x = np.r_[np.full_like(prep, start), x]
-    hold = round(.4/dt)
+    hold = round(hold_s/dt)
     x, half = (np.pad(v, hold, mode="edge") for v in (x, half))
-    y, yaw = shape(x, start, gate, offset)
+    y, yaw = shape(x, start, gate, offset, goal_x=goal_x, return_interval=return_interval)
     travel = cumulative_trapezoid(1/np.cos(yaw), x=x, initial=0.)
     ref = rolling_reference(robot, half, yaw, xy=np.c_[x, y], travel=travel)
     # Wheel phase is arbitrary. Match the leg IK convention used at lift onset.

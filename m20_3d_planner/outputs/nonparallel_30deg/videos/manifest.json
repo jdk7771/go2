@@ -1,0 +1,92 @@
+{
+  "flat_floor_sloped_ceiling_30deg": {
+    "scene": "flat_floor_sloped_ceiling_30deg",
+    "method": "full",
+    "fps": 12,
+    "frames": 312,
+    "duration_seconds": 26,
+    "angle_scale": 1.0,
+    "geometry_scale": 1.0,
+    "rotation_convention": "Rz(yaw) Ry(pitch) Rx(roll)",
+    "source": "/home/nematrix/dakun_workspace/go2/m20_3d_planner/outputs/nonparallel_30deg",
+    "initial_sha256": "a5a121b9f1a4b38a35925b6f244b74c2af12085aef5c515c47b4345f0cb68e91",
+    "final_sha256": "54b3ba3bed8716aee978343ba99aa4139f9630f6d0ed2f8d2912d9338fb705f5",
+    "display_phases_seconds": {
+      "initial": 1,
+      "optimizer_snapshots": 7,
+      "optimized_hold": 1,
+      "peak_attitude": 3,
+      "trajectory_playback": 12,
+      "worst_clearance": 2
+    },
+    "peak_pose": [
+      0.36050785543297664,
+      0.0693203005615361,
+      0.33067059147360967,
+      0.5172721460893686,
+      -0.021790629680913904,
+      0.018813622320929223
+    ],
+    "peak_validation_index": 700,
+    "worst_clearance_m": 0.03214961750812071,
+    "maximum_absolute_rpy_deg": [
+      29.63751083059537,
+      10.431646373065435,
+      7.803192730573942
+    ],
+    "verification": {
+      "scene": "flat_floor_sloped_ceiling_30deg",
+      "mode": "full",
+      "accepted_iterations": 300,
+      "cloud_sha256": "4fdc52427d79db725d5aef0031a7186691e104398912d2d663df4498a32cd318",
+      "maximum_final_pose_difference": 0.0,
+      "verified_against_original": true
+    },
+    "file": "flat_floor_sloped_ceiling_30deg.mp4"
+  },
+  "flat_ceiling_bent_floor_30deg": {
+    "scene": "flat_ceiling_bent_floor_30deg",
+    "method": "full",
+    "fps": 12,
+    "frames": 312,
+    "duration_seconds": 26,
+    "angle_scale": 1.0,
+    "geometry_scale": 1.0,
+    "rotation_convention": "Rz(yaw) Ry(pitch) Rx(roll)",
+    "source": "/home/nematrix/dakun_workspace/go2/m20_3d_planner/outputs/nonparallel_30deg",
+    "initial_sha256": "a5a121b9f1a4b38a35925b6f244b74c2af12085aef5c515c47b4345f0cb68e91",
+    "final_sha256": "948631ca8aae279aa822491ff20e80937d935c1465f4f4c7f008ffb253b95486",
+    "display_phases_seconds": {
+      "initial": 1,
+      "optimizer_snapshots": 7,
+      "optimized_hold": 1,
+      "peak_attitude": 3,
+      "trajectory_playback": 12,
+      "worst_clearance": 2
+    },
+    "peak_pose": [
+      1.2136339687080022,
+      -0.010748293532659823,
+      0.40293385220104966,
+      -0.027961855979450514,
+      0.042568057768684026,
+      0.016530515255792508
+    ],
+    "peak_validation_index": 1050,
+    "worst_clearance_m": 0.022737262630344243,
+    "maximum_absolute_rpy_deg": [
+      1.6020963349751591,
+      4.724188172972709,
+      12.56078890200235
+    ],
+    "verification": {
+      "scene": "flat_ceiling_bent_floor_30deg",
+      "mode": "full",
+      "accepted_iterations": 300,
+      "cloud_sha256": "d3dbae5ef548d1fa550bca9b11201f5fcc6caa1e070d873ff99d7c98e2848d16",
+      "maximum_final_pose_difference": 0.0,
+      "verified_against_original": true
+    },
+    "file": "flat_ceiling_bent_floor_30deg.mp4"
+  }
+}

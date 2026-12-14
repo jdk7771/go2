@@ -1,0 +1,38 @@
+{
+  "history_checks": [
+    {
+      "scene": "open_entry_flat_floor_channel_30deg",
+      "mode": "translation",
+      "accepted_iterations": 235,
+      "cloud_sha256": "27eb416c25e93e406298d932b37fe6146addd87453bc6ca2392b611e2fc1c396",
+      "maximum_final_pose_difference": 0.0,
+      "verified_against_original": true
+    },
+    {
+      "scene": "open_entry_flat_floor_channel_30deg",
+      "mode": "translation_yaw",
+      "accepted_iterations": 300,
+      "cloud_sha256": "27eb416c25e93e406298d932b37fe6146addd87453bc6ca2392b611e2fc1c396",
+      "maximum_final_pose_difference": 0.0,
+      "verified_against_original": true
+    },
+    {
+      "scene": "open_entry_flat_floor_channel_30deg",
+      "mode": "full",
+      "accepted_iterations": 300,
+      "cloud_sha256": "27eb416c25e93e406298d932b37fe6146addd87453bc6ca2392b611e2fc1c396",
+      "maximum_final_pose_difference": 0.0,
+      "verified_against_original": true
+    }
+  ],
+  "matched_initial_and_cloud": true,
+  "viewer": "http://127.0.0.1:42481/",
+  "numerical_and_browser_tests_passed": 14,
+  "catalog_scenes": 20,
+  "catalog_trials": 60,
+  "http_viewer_verified": true,
+  "report_sources_verified": 3,
+  "unified_video_count": 6,
+  "new_video_full_decode_verified": true,
+  "original_viewer_process_preserved": 231024
+}

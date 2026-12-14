@@ -1,0 +1,27 @@
+{
+  "scene": "beam_h470_yaw40_tilt-8",
+  "mode": "translation",
+  "optimizer": {
+    "formal_success": true,
+    "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+    "iterations": 59,
+    "evaluations": 65,
+    "initial_cost": 3.9148370991015398,
+    "final_cost": 1.2569336458021723,
+    "gradient_inf_norm": 0.0009157628133752427,
+    "projected_gradient_inf_norm": 0.0009157628133752427,
+    "tail_iteration_count": 50,
+    "tail_cost_drop": 0.07384790799129992,
+    "tail_relative_cost_drop": 0.05549213376214305,
+    "wall_seconds": 1.79687032502261,
+    "cpu_seconds": 1.792059621,
+    "mode": "translation",
+    "free_dimensions": [
+      0,
+      1,
+      2
+    ]
+  },
+  "initial_sha256": "a5a121b9f1a4b38a35925b6f244b74c2af12085aef5c515c47b4345f0cb68e91",
+  "cloud_sha256": "3813d9c5375b56ae5c7dadf06fc171b41abbc8b11e70ffc4cf01d5acb3726178"
+}

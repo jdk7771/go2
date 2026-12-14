@@ -1,0 +1,42 @@
+{
+  "scene": "beam_h430_yaw40_tilt-8",
+  "mode": "full",
+  "optimizer": {
+    "formal_success": false,
+    "message": "STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT",
+    "iterations": 300,
+    "evaluations": 385,
+    "initial_cost": 219.23842311647388,
+    "final_cost": 6.8230157667804585,
+    "gradient_inf_norm": 16.839614966974576,
+    "projected_gradient_inf_norm": 0.36786370348520325,
+    "tail_iteration_count": 50,
+    "tail_cost_drop": 0.7952331239482744,
+    "tail_relative_cost_drop": 0.10438529055096353,
+    "wall_seconds": 4.270110780000323,
+    "cpu_seconds": 4.219211567,
+    "total_planning_seconds": 4.282973264999782,
+    "point_selection": {
+      "method": "rays",
+      "max_length": 0.6,
+      "angle_deg": 4.0
+    },
+    "selection_setup_seconds": 0.0019261790002929047,
+    "selection_query_seconds": 3.2909156949954195,
+    "selection_evaluations": 386,
+    "mean_range_candidates_per_pose": 2488.3091912592927,
+    "mean_selected_points_per_pose": 885.9404145077721,
+    "planning_cloud_points": 15433,
+    "mode": "full",
+    "free_dimensions": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ]
+  },
+  "initial_sha256": "a5a121b9f1a4b38a35925b6f244b74c2af12085aef5c515c47b4345f0cb68e91",
+  "cloud_sha256": "964f195c56e1233f17900968c9c7bbb2ff3030fcc1a23794532441a6741c95ac"
+}

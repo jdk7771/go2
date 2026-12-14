@@ -1,0 +1,30 @@
+{
+  "scene": "tilted_corridor_35deg",
+  "mode": "full",
+  "optimizer": {
+    "formal_success": false,
+    "message": "STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT",
+    "iterations": 300,
+    "evaluations": 324,
+    "initial_cost": 3196.8374689098027,
+    "final_cost": 1418.2450750094376,
+    "gradient_inf_norm": 6898.256895963644,
+    "projected_gradient_inf_norm": 1.3223442199111708,
+    "tail_iteration_count": 50,
+    "tail_cost_drop": 0.25087699206028446,
+    "tail_relative_cost_drop": 0.0001768612675322034,
+    "wall_seconds": 6.83433064998826,
+    "cpu_seconds": 6.8329676120000045,
+    "mode": "full",
+    "free_dimensions": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ]
+  },
+  "initial_sha256": "a5a121b9f1a4b38a35925b6f244b74c2af12085aef5c515c47b4345f0cb68e91",
+  "cloud_sha256": "968d249716592536eb191077599b6062f163f7822ab613522d057602ab87e7dd"
+}

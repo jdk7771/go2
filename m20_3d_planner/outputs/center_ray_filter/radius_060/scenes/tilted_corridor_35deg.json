@@ -1,0 +1,20 @@
+{
+  "cloud_stats": {
+    "scan_count": 14,
+    "raw_return_count": 30664,
+    "injected_outlier_count": 183,
+    "after_radius_filter_count": 30695,
+    "voxelized_point_count": 16937,
+    "mean_returns_per_scan": 2190.285714285714,
+    "voxel_size_m": 0.02,
+    "range_noise_model": "sigma=3.5mm+1.2mm/m plus 1.2mm isotropic",
+    "dropout_probability": 0.075,
+    "angular_resolution_deg": 0.8
+  },
+  "cloud_sha256": "968d249716592536eb191077599b6062f163f7822ab613522d057602ab87e7dd",
+  "family": "tilted_corridor",
+  "params": {
+    "corridor_angle_deg": 35.0,
+    "half_gap_m": 0.102
+  }
+}

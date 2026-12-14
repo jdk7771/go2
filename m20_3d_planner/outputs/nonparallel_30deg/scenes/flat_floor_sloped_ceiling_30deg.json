@@ -1,0 +1,52 @@
+{
+  "cloud_stats": {
+    "scan_count": 14,
+    "raw_return_count": 36514,
+    "injected_outlier_count": 219,
+    "after_radius_filter_count": 36547,
+    "voxelized_point_count": 20344,
+    "mean_returns_per_scan": 2608.1428571428573,
+    "voxel_size_m": 0.02,
+    "range_noise_model": "sigma=3.5mm+1.2mm/m plus 1.2mm isotropic",
+    "dropout_probability": 0.075,
+    "angular_resolution_deg": 0.8
+  },
+  "cloud_sha256": "4fdc52427d79db725d5aef0031a7186691e104398912d2d663df4498a32cd318",
+  "family": "nonparallel_cross_section",
+  "params": {
+    "description": "下方水平，上方沿左右方向倾斜 30°；不预设机身侧倾角。",
+    "roof_slope_deg": 30.0,
+    "roof_intercept_m": 0.43000000000000005,
+    "default_view": "front",
+    "cross_section": [
+      {
+        "label": "水平地面",
+        "color": "#a46b35",
+        "yz": [
+          [
+            -0.78,
+            0.0
+          ],
+          [
+            0.78,
+            0.0
+          ]
+        ]
+      },
+      {
+        "label": "30° 上方斜面",
+        "color": "#7252b5",
+        "yz": [
+          [
+            -0.48,
+            0.15287187078897974
+          ],
+          [
+            0.48,
+            0.7071281292110203
+          ]
+        ]
+      }
+    ]
+  }
+}

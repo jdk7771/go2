@@ -1,0 +1,15 @@
+{
+  "cloud_stats": {
+    "scan_count": 14,
+    "raw_return_count": 27283,
+    "injected_outlier_count": 163,
+    "after_radius_filter_count": 27301,
+    "voxelized_point_count": 14861,
+    "mean_returns_per_scan": 1948.7857142857142,
+    "voxel_size_m": 0.02,
+    "range_noise_model": "sigma=3.5mm+1.2mm/m plus 1.2mm isotropic",
+    "dropout_probability": 0.075,
+    "angular_resolution_deg": 0.8
+  },
+  "cloud_sha256": "14d2f21d9f854b0da4037b35a05238c5c603c4fc89241fda6a84090dd5f61526"
+}

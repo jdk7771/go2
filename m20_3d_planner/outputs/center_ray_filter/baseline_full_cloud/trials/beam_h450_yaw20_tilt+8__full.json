@@ -1,0 +1,42 @@
+{
+  "scene": "beam_h450_yaw20_tilt+8",
+  "mode": "full",
+  "optimizer": {
+    "formal_success": true,
+    "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+    "iterations": 249,
+    "evaluations": 260,
+    "initial_cost": 15.434366355846334,
+    "final_cost": 1.2526750240079518,
+    "gradient_inf_norm": 0.0008330418749045998,
+    "projected_gradient_inf_norm": 0.0008330418749046276,
+    "tail_iteration_count": 50,
+    "tail_cost_drop": 1.465059731753371e-06,
+    "tail_relative_cost_drop": 1.1695435689415354e-06,
+    "wall_seconds": 7.021654376000697,
+    "cpu_seconds": 6.936209896000001,
+    "total_planning_seconds": 7.048848491999706,
+    "point_selection": {
+      "method": "all",
+      "max_length": 0.6,
+      "angle_deg": 4.0
+    },
+    "selection_setup_seconds": 4.5700016926275566e-07,
+    "selection_query_seconds": 0.0,
+    "selection_evaluations": 0,
+    "mean_range_candidates_per_pose": 0.0,
+    "mean_selected_points_per_pose": 15576,
+    "planning_cloud_points": 15576,
+    "mode": "full",
+    "free_dimensions": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ]
+  },
+  "initial_sha256": "a5a121b9f1a4b38a35925b6f244b74c2af12085aef5c515c47b4345f0cb68e91",
+  "cloud_sha256": "a0851f13dea2adab67d5cd92692448a1874fdaa9a671370c7ac2e976cc4f12c9"
+}

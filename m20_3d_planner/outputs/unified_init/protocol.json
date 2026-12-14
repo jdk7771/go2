@@ -1,0 +1,72 @@
+{
+  "started_at": "2026-11-09T11:13:53.646748+08:00",
+  "robot": {
+    "kind": "recorded_robot_geometry_replay",
+    "reference": "/home/nematrix/dakun_workspace/go2/m20_3d_planner/artifacts/suite_results.json",
+    "reference_sha256": "994c8c96b2899fc5c7a20bacf504c05a2e9a3d541b16b0380cbb2e9503771d29",
+    "original_urdf": "/home/jiang/m20-repro/src/rl_training/deep_robotics_model/M20/urdf/M20.urdf",
+    "original_config": "/home/jiang/m20-repro/src/rl_training/source/rl_training/rl_training/tasks/manager_based/locomotion/velocity/config/wheeled/deeprobotics_m20/rough_env_cfg.py",
+    "note": "Robot constants only; source URDF/config are not present or independently revalidated.",
+    "body_size_m": [
+      0.75,
+      0.23,
+      0.14000000509617255
+    ],
+    "nominal_height_m": 0.4,
+    "base_mass_kg": 15.882
+  },
+  "initialization": "uniform_straight_zero_angles",
+  "initial_sha256": "a5a121b9f1a4b38a35925b6f244b74c2af12085aef5c515c47b4345f0cb68e91",
+  "modes": [
+    "translation",
+    "translation_yaw",
+    "full"
+  ],
+  "maxiter": 300,
+  "workers": 4,
+  "ftol": 2e-09,
+  "gtol": 0.0001,
+  "maxls": 60,
+  "target_clearance_m": 0.02,
+  "activation_distance_m": 0.047,
+  "weights": {
+    "collision_stiffness": 1600000.0,
+    "path_xy": 18.0,
+    "height": 32.0,
+    "attitude": 0.3,
+    "velocity_translation": 8.0,
+    "acceleration_translation": 110.0,
+    "velocity_rotation": 1.5,
+    "acceleration_rotation": 20.0
+  },
+  "validation_subdivisions": 50,
+  "python": "3.11.18 (main, Oct 26 2026, 11:35:17) [GCC 15.3.0]",
+  "numpy": "2.4.6",
+  "scipy": "1.17.1",
+  "matplotlib": "3.11.2",
+  "platform": "Linux-6.8.0-138-generic-x86_64-with-glibc2.35",
+  "script_sha256": "13bbd818bebe64d25852749dc840c1b16b1f5fa8b93f605c27521eab7f1b7c24",
+  "core_sha256": "978696bc02332feaf6f70d5fac061aa342bc80e247809bfb0a27c89c596d8bd7",
+  "suite_sha256": "13119fe93b9a6c34f23681ad182011438efc0b90297454f3d5e646aea1bea374",
+  "truth_used_for_planning": false,
+  "scene_hints_used_for_initialization": false,
+  "scene_seeds": {
+    "beam_h430_yaw00_tilt+0": 1000,
+    "beam_h430_yaw20_tilt+8": 1001,
+    "beam_h430_yaw40_tilt-8": 1002,
+    "beam_h450_yaw00_tilt+0": 1003,
+    "beam_h450_yaw20_tilt+8": 1004,
+    "beam_h450_yaw40_tilt-8": 1005,
+    "beam_h470_yaw00_tilt+0": 1006,
+    "beam_h470_yaw20_tilt+8": 1007,
+    "beam_h470_yaw40_tilt-8": 1008,
+    "beam_h450_yaw25_pitch-10": 1009,
+    "beam_h450_yaw25_pitch+10": 1010,
+    "tilted_corridor_10deg": 1011,
+    "tilted_corridor_20deg": 1012,
+    "tilted_corridor_30deg": 1013,
+    "tilted_corridor_35deg": 1014,
+    "asymmetric_overhang_slalom": 1015,
+    "double_overhang_offset_pillar": 1016
+  }
+}

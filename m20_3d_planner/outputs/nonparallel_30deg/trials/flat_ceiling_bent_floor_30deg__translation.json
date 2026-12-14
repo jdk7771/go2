@@ -1,0 +1,27 @@
+{
+  "scene": "flat_ceiling_bent_floor_30deg",
+  "mode": "translation",
+  "optimizer": {
+    "formal_success": true,
+    "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+    "iterations": 278,
+    "evaluations": 289,
+    "initial_cost": 3659.446916880493,
+    "final_cost": 178.07798677531244,
+    "gradient_inf_norm": 62.48335900538003,
+    "projected_gradient_inf_norm": 0.11983306901949625,
+    "tail_iteration_count": 50,
+    "tail_cost_drop": 0.0003067377248271441,
+    "tail_relative_cost_drop": 1.7224880066850349e-06,
+    "wall_seconds": 13.214359134988626,
+    "cpu_seconds": 13.199891172,
+    "mode": "translation",
+    "free_dimensions": [
+      0,
+      1,
+      2
+    ]
+  },
+  "initial_sha256": "a5a121b9f1a4b38a35925b6f244b74c2af12085aef5c515c47b4345f0cb68e91",
+  "cloud_sha256": "d3dbae5ef548d1fa550bca9b11201f5fcc6caa1e070d873ff99d7c98e2848d16"
+}

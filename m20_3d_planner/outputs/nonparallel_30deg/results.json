@@ -1,0 +1,443 @@
+{
+  "metadata": {
+    "started_at": "2026-11-09T13:30:28.163926+08:00",
+    "robot": {
+      "kind": "recorded_robot_geometry_replay",
+      "reference": "/home/nematrix/dakun_workspace/go2/m20_3d_planner/robot.json",
+      "reference_sha256": "8aefdc5b38c8061751ad1e6c8c07d9d6cae32e8e245acee091e8cd0d811b7df1",
+      "original_urdf": "/home/jiang/m20-repro/src/rl_training/deep_robotics_model/M20/urdf/M20.urdf",
+      "original_config": "/home/jiang/m20-repro/src/rl_training/source/rl_training/rl_training/tasks/manager_based/locomotion/velocity/config/wheeled/deeprobotics_m20/rough_env_cfg.py",
+      "note": "Robot constants only; source URDF/config are not present or independently revalidated.",
+      "body_size_m": [
+        0.75,
+        0.23,
+        0.14000000509617255
+      ],
+      "nominal_height_m": 0.4,
+      "base_mass_kg": 15.882
+    },
+    "initialization": "uniform_straight_zero_angles",
+    "initial_sha256": "a5a121b9f1a4b38a35925b6f244b74c2af12085aef5c515c47b4345f0cb68e91",
+    "modes": [
+      "translation",
+      "translation_yaw",
+      "full"
+    ],
+    "maxiter": 300,
+    "workers": 2,
+    "ftol": 2e-09,
+    "gtol": 0.0001,
+    "maxls": 60,
+    "target_clearance_m": 0.02,
+    "activation_distance_m": 0.047,
+    "weights": {
+      "collision_stiffness": 1600000.0,
+      "path_xy": 18.0,
+      "height": 32.0,
+      "attitude": 0.3,
+      "velocity_translation": 8.0,
+      "acceleration_translation": 110.0,
+      "velocity_rotation": 1.5,
+      "acceleration_rotation": 20.0
+    },
+    "validation_subdivisions": 50,
+    "python": "3.11.18 (main, Oct 26 2026, 11:35:17) [GCC 15.3.0]",
+    "numpy": "2.4.6",
+    "scipy": "1.17.1",
+    "matplotlib": "3.11.2",
+    "platform": "Linux-6.8.0-138-generic-x86_64-with-glibc2.35",
+    "script_sha256": "d46a2265063b30f7f89e7bb6e75f01728e4b1b98d354cae7014d26c935af9043",
+    "core_sha256": "ca9b697efa592f5ec7b22b8fe06d45da9fe1d42415d925bcb32723d2020e4948",
+    "suite_sha256": "bbdd6dd3bd3d45befc2eac345cf5a353b16dfb750a4c71eb811694b2724e5eac",
+    "truth_used_for_planning": false,
+    "scene_hints_used_for_initialization": false,
+    "scene_seeds": {
+      "flat_floor_sloped_ceiling_30deg": 1017,
+      "flat_ceiling_bent_floor_30deg": 1018
+    },
+    "scenes": {
+      "flat_floor_sloped_ceiling_30deg": {
+        "family": "nonparallel_cross_section",
+        "params": {
+          "description": "下方水平，上方沿左右方向倾斜 30°；不预设机身侧倾角。",
+          "roof_slope_deg": 30.0,
+          "roof_intercept_m": 0.43000000000000005,
+          "default_view": "front",
+          "cross_section": [
+            {
+              "label": "水平地面",
+              "color": "#a46b35",
+              "yz": [
+                [
+                  -0.78,
+                  0.0
+                ],
+                [
+                  0.78,
+                  0.0
+                ]
+              ]
+            },
+            {
+              "label": "30° 上方斜面",
+              "color": "#7252b5",
+              "yz": [
+                [
+                  -0.48,
+                  0.15287187078897974
+                ],
+                [
+                  0.48,
+                  0.7071281292110203
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      "flat_ceiling_bent_floor_30deg": {
+        "family": "nonparallel_cross_section",
+        "params": {
+          "description": "上方水平；下方左段水平、右段向 +y 抬升 30°，接缝内角 150°。下方是抬升平台，入口/出口端面封闭。",
+          "floor_profile_yz_m": [
+            [
+              -0.62,
+              0.29000000000000004
+            ],
+            [
+              -0.03,
+              0.29000000000000004
+            ],
+            [
+              0.3,
+              0.4805255888325765
+            ]
+          ],
+          "floor_slope_deg": 30.0,
+          "join_interior_angle_deg": 150.0,
+          "ceiling_height_m": 0.51,
+          "x_extent_m": [
+            -0.62,
+            0.62
+          ],
+          "default_view": "front",
+          "cross_section": [
+            {
+              "label": "水平顶板",
+              "color": "#7252b5",
+              "yz": [
+                [
+                  -0.62,
+                  0.51
+                ],
+                [
+                  0.3,
+                  0.51
+                ]
+              ]
+            },
+            {
+              "label": "水平段 + 30° 斜段",
+              "color": "#a46b35",
+              "yz": [
+                [
+                  -0.62,
+                  0.29000000000000004
+                ],
+                [
+                  -0.03,
+                  0.29000000000000004
+                ],
+                [
+                  0.3,
+                  0.4805255888325765
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "source_files": {
+      "core.py": "ca9b697efa592f5ec7b22b8fe06d45da9fe1d42415d925bcb32723d2020e4948",
+      "scenes.py": "bbdd6dd3bd3d45befc2eac345cf5a353b16dfb750a4c71eb811694b2724e5eac",
+      "settings.py": "27cd4a55a1930ed40acb34747b7a639e2b2458f27dbad4b6bd1ecc64eb024726",
+      "experiment.py": "d46a2265063b30f7f89e7bb6e75f01728e4b1b98d354cae7014d26c935af9043"
+    },
+    "finished_at": "2026-11-09T13:32:14.097809+08:00"
+  },
+  "trials": [
+    {
+      "scene": "flat_floor_sloped_ceiling_30deg",
+      "family": "nonparallel_cross_section",
+      "mode": "translation",
+      "baseline_min_distance_m": -0.06595299716429379,
+      "minimum_signed_distance_m": 0.025060256746724588,
+      "collision_free_strict": true,
+      "clearance_20mm_strict": true,
+      "legacy_collision_free_with_0p5mm_tolerance": true,
+      "legacy_clearance_with_1p5mm_tolerance": true,
+      "interpolation_subdivisions": 50,
+      "checked_pose_count": 1101,
+      "continuous_lower_bound_against_truth_points_m": 0.023703515548279736,
+      "synthetic_surface_cover_radius_m": 0.015556349186104046,
+      "continuous_lower_bound_against_synthetic_surfaces_m": 0.00814716636217569,
+      "conservative_continuous_20mm_certificate": false,
+      "formal_success": true,
+      "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+      "iterations": 104,
+      "evaluations": 117,
+      "initial_cost": 12901.310970169941,
+      "final_cost": 6.38158317978996,
+      "gradient_inf_norm": 0.3049379391991063,
+      "projected_gradient_inf_norm": 0.0013048163001375679,
+      "tail_iteration_count": 50,
+      "tail_cost_drop": 0.00019611519423978763,
+      "tail_relative_cost_drop": 3.0730488344202945e-05,
+      "wall_seconds": 3.9102401210111566,
+      "cpu_seconds": 3.895417452,
+      "free_dimensions": [
+        0,
+        1,
+        2
+      ],
+      "minimum_base_z_m": 0.29775519349263563,
+      "maximum_abs_y_m": 0.10482714732961765,
+      "max_abs_roll_deg": 0.0,
+      "max_abs_pitch_deg": 0.0,
+      "max_abs_yaw_deg": 0.0,
+      "roll_at_center_deg": 0.0,
+      "exit_height_recovery_max_error_m": 0.07895425950248747,
+      "cloud_sha256": "4fdc52427d79db725d5aef0031a7186691e104398912d2d663df4498a32cd318",
+      "initial_sha256": "a5a121b9f1a4b38a35925b6f244b74c2af12085aef5c515c47b4345f0cb68e91"
+    },
+    {
+      "scene": "flat_floor_sloped_ceiling_30deg",
+      "family": "nonparallel_cross_section",
+      "mode": "translation_yaw",
+      "baseline_min_distance_m": -0.06595299716429379,
+      "minimum_signed_distance_m": 0.028748005447418738,
+      "collision_free_strict": true,
+      "clearance_20mm_strict": true,
+      "legacy_collision_free_with_0p5mm_tolerance": true,
+      "legacy_clearance_with_1p5mm_tolerance": true,
+      "interpolation_subdivisions": 50,
+      "checked_pose_count": 1101,
+      "continuous_lower_bound_against_truth_points_m": 0.027337129256036558,
+      "synthetic_surface_cover_radius_m": 0.015556349186104046,
+      "continuous_lower_bound_against_synthetic_surfaces_m": 0.011780780069932512,
+      "conservative_continuous_20mm_certificate": false,
+      "formal_success": true,
+      "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+      "iterations": 256,
+      "evaluations": 268,
+      "initial_cost": 12901.310970169941,
+      "final_cost": 5.618255284725438,
+      "gradient_inf_norm": 0.002162706462003894,
+      "projected_gradient_inf_norm": 0.002162706462003894,
+      "tail_iteration_count": 50,
+      "tail_cost_drop": 2.4848088564510817e-06,
+      "tail_relative_cost_drop": 4.422739145087412e-07,
+      "wall_seconds": 9.177601350005716,
+      "cpu_seconds": 9.152759928000002,
+      "free_dimensions": [
+        0,
+        1,
+        2,
+        5
+      ],
+      "minimum_base_z_m": 0.2964685238806472,
+      "maximum_abs_y_m": 0.1056463214511791,
+      "max_abs_roll_deg": 0.0,
+      "max_abs_pitch_deg": 0.0,
+      "max_abs_yaw_deg": 15.953673251806865,
+      "roll_at_center_deg": 0.0,
+      "exit_height_recovery_max_error_m": 0.06931599734881416,
+      "cloud_sha256": "4fdc52427d79db725d5aef0031a7186691e104398912d2d663df4498a32cd318",
+      "initial_sha256": "a5a121b9f1a4b38a35925b6f244b74c2af12085aef5c515c47b4345f0cb68e91"
+    },
+    {
+      "scene": "flat_floor_sloped_ceiling_30deg",
+      "family": "nonparallel_cross_section",
+      "mode": "full",
+      "baseline_min_distance_m": -0.06595299716429379,
+      "minimum_signed_distance_m": 0.03214961750812071,
+      "collision_free_strict": true,
+      "clearance_20mm_strict": true,
+      "legacy_collision_free_with_0p5mm_tolerance": true,
+      "legacy_clearance_with_1p5mm_tolerance": true,
+      "interpolation_subdivisions": 50,
+      "checked_pose_count": 1101,
+      "continuous_lower_bound_against_truth_points_m": 0.030395076053254685,
+      "synthetic_surface_cover_radius_m": 0.015556349186104046,
+      "continuous_lower_bound_against_synthetic_surfaces_m": 0.01483872686715064,
+      "conservative_continuous_20mm_certificate": false,
+      "formal_success": false,
+      "message": "STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT",
+      "iterations": 300,
+      "evaluations": 313,
+      "initial_cost": 12901.310970169941,
+      "final_cost": 3.893806958989954,
+      "gradient_inf_norm": 0.1345840002316753,
+      "projected_gradient_inf_norm": 0.1345840002316753,
+      "tail_iteration_count": 50,
+      "tail_cost_drop": 0.008507396775250697,
+      "tail_relative_cost_drop": 0.0021800900695460456,
+      "wall_seconds": 10.950344548997236,
+      "cpu_seconds": 10.942413016000001,
+      "free_dimensions": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "minimum_base_z_m": 0.327795952646306,
+      "maximum_abs_y_m": 0.07658772245691929,
+      "max_abs_roll_deg": 29.63751083059537,
+      "max_abs_pitch_deg": 10.431646373065435,
+      "max_abs_yaw_deg": 7.803192730573942,
+      "roll_at_center_deg": 29.193362458508293,
+      "exit_height_recovery_max_error_m": 0.034882496402352636,
+      "cloud_sha256": "4fdc52427d79db725d5aef0031a7186691e104398912d2d663df4498a32cd318",
+      "initial_sha256": "a5a121b9f1a4b38a35925b6f244b74c2af12085aef5c515c47b4345f0cb68e91"
+    },
+    {
+      "scene": "flat_ceiling_bent_floor_30deg",
+      "family": "nonparallel_cross_section",
+      "mode": "translation",
+      "baseline_min_distance_m": -0.027244328018407454,
+      "minimum_signed_distance_m": 0.02548598128436905,
+      "collision_free_strict": true,
+      "clearance_20mm_strict": true,
+      "legacy_collision_free_with_0p5mm_tolerance": true,
+      "legacy_clearance_with_1p5mm_tolerance": true,
+      "interpolation_subdivisions": 50,
+      "checked_pose_count": 1101,
+      "continuous_lower_bound_against_truth_points_m": 0.024102745944559675,
+      "synthetic_surface_cover_radius_m": 0.015556349186104046,
+      "continuous_lower_bound_against_synthetic_surfaces_m": 0.00854639675845563,
+      "conservative_continuous_20mm_certificate": false,
+      "formal_success": true,
+      "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+      "iterations": 278,
+      "evaluations": 289,
+      "initial_cost": 3659.446916880493,
+      "final_cost": 178.07798677531244,
+      "gradient_inf_norm": 62.48335900538003,
+      "projected_gradient_inf_norm": 0.11983306901949625,
+      "tail_iteration_count": 50,
+      "tail_cost_drop": 0.0003067377248271441,
+      "tail_relative_cost_drop": 1.7224880066850349e-06,
+      "wall_seconds": 13.214359134988626,
+      "cpu_seconds": 13.199891172,
+      "free_dimensions": [
+        0,
+        1,
+        2
+      ],
+      "minimum_base_z_m": 0.4,
+      "maximum_abs_y_m": 0.16,
+      "max_abs_roll_deg": 0.0,
+      "max_abs_pitch_deg": 0.0,
+      "max_abs_yaw_deg": 0.0,
+      "roll_at_center_deg": 0.0,
+      "exit_height_recovery_max_error_m": 0.013671044021335454,
+      "cloud_sha256": "d3dbae5ef548d1fa550bca9b11201f5fcc6caa1e070d873ff99d7c98e2848d16",
+      "initial_sha256": "a5a121b9f1a4b38a35925b6f244b74c2af12085aef5c515c47b4345f0cb68e91"
+    },
+    {
+      "scene": "flat_ceiling_bent_floor_30deg",
+      "family": "nonparallel_cross_section",
+      "mode": "translation_yaw",
+      "baseline_min_distance_m": -0.027244328018407454,
+      "minimum_signed_distance_m": 0.03684108928224316,
+      "collision_free_strict": true,
+      "clearance_20mm_strict": true,
+      "legacy_collision_free_with_0p5mm_tolerance": true,
+      "legacy_clearance_with_1p5mm_tolerance": true,
+      "interpolation_subdivisions": 50,
+      "checked_pose_count": 1101,
+      "continuous_lower_bound_against_truth_points_m": 0.03558673499896866,
+      "synthetic_surface_cover_radius_m": 0.015556349186104046,
+      "continuous_lower_bound_against_synthetic_surfaces_m": 0.020030385812864614,
+      "conservative_continuous_20mm_certificate": true,
+      "formal_success": false,
+      "message": "STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT",
+      "iterations": 300,
+      "evaluations": 316,
+      "initial_cost": 3659.446916880493,
+      "final_cost": 174.0984473600323,
+      "gradient_inf_norm": 61.50109762025287,
+      "projected_gradient_inf_norm": 0.5825858675136979,
+      "tail_iteration_count": 50,
+      "tail_cost_drop": 0.18064477113071575,
+      "tail_relative_cost_drop": 0.001036525775534577,
+      "wall_seconds": 15.151289022003766,
+      "cpu_seconds": 15.132480836,
+      "free_dimensions": [
+        0,
+        1,
+        2,
+        5
+      ],
+      "minimum_base_z_m": 0.39804261942183705,
+      "maximum_abs_y_m": 0.16,
+      "max_abs_roll_deg": 0.0,
+      "max_abs_pitch_deg": 0.0,
+      "max_abs_yaw_deg": 18.0,
+      "roll_at_center_deg": 0.0,
+      "exit_height_recovery_max_error_m": 0.0019573805781629705,
+      "cloud_sha256": "d3dbae5ef548d1fa550bca9b11201f5fcc6caa1e070d873ff99d7c98e2848d16",
+      "initial_sha256": "a5a121b9f1a4b38a35925b6f244b74c2af12085aef5c515c47b4345f0cb68e91"
+    },
+    {
+      "scene": "flat_ceiling_bent_floor_30deg",
+      "family": "nonparallel_cross_section",
+      "mode": "full",
+      "baseline_min_distance_m": -0.027244328018407454,
+      "minimum_signed_distance_m": 0.022737262630344243,
+      "collision_free_strict": true,
+      "clearance_20mm_strict": true,
+      "legacy_collision_free_with_0p5mm_tolerance": true,
+      "legacy_clearance_with_1p5mm_tolerance": true,
+      "interpolation_subdivisions": 50,
+      "checked_pose_count": 1101,
+      "continuous_lower_bound_against_truth_points_m": 0.020819926057019343,
+      "synthetic_surface_cover_radius_m": 0.015556349186104046,
+      "continuous_lower_bound_against_synthetic_surfaces_m": 0.005263576870915297,
+      "conservative_continuous_20mm_certificate": false,
+      "formal_success": false,
+      "message": "STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT",
+      "iterations": 300,
+      "evaluations": 317,
+      "initial_cost": 3659.446916880493,
+      "final_cost": 175.19624540405587,
+      "gradient_inf_norm": 61.213170400316095,
+      "projected_gradient_inf_norm": 0.8133600193768988,
+      "tail_iteration_count": 50,
+      "tail_cost_drop": 0.5049826958850758,
+      "tail_relative_cost_drop": 0.0028740988400936824,
+      "wall_seconds": 14.831019559991546,
+      "cpu_seconds": 14.814638179000003,
+      "free_dimensions": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "minimum_base_z_m": 0.3896246341457624,
+      "maximum_abs_y_m": 0.16,
+      "max_abs_roll_deg": 1.6020963349751591,
+      "max_abs_pitch_deg": 4.724188172972709,
+      "max_abs_yaw_deg": 12.56078890200235,
+      "roll_at_center_deg": 0.03791284716790113,
+      "exit_height_recovery_max_error_m": 0.005647130854494697,
+      "cloud_sha256": "d3dbae5ef548d1fa550bca9b11201f5fcc6caa1e070d873ff99d7c98e2848d16",
+      "initial_sha256": "a5a121b9f1a4b38a35925b6f244b74c2af12085aef5c515c47b4345f0cb68e91"
+    }
+  ]
+}

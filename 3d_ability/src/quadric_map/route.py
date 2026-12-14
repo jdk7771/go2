@@ -34,7 +34,9 @@ class Edge:
 class Planner:
     """Reuse for multiple requests on one immutable map frame."""
 
-    def __init__(self, mapping, limits=Limits(), *, success_probability=None, **options):
+    def __init__(self, mapping, limits=Limits(), *, success_probability=None,
+                 allow_pivot=True, **options):
+        self.allow_pivot = allow_pivot
         # Optional frozen policy success estimator. It cannot add edges or waive checks.
         self.success_probability = success_probability
         self.atlas = a = Atlas(mapping, limits, **options)
@@ -94,6 +96,9 @@ class Planner:
         self.margin = np.r_[hits.margin.min(axis=1), 0., 0.]
 
     def _edge(self, i, j):
+        # Include off-grid endpoint attachments in the fixed-heading ablation.
+        if not self.allow_pivot and abs(wrap(self.q[j, 2]-self.q[i, 2])) > 1e-6:
+            return None
         dz = np.abs(self.z[j]-self.z[i])
         change = self.layer[i] != self.layer[j]
         if not change.any():

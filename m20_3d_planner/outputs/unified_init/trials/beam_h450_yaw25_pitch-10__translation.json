@@ -1,0 +1,27 @@
+{
+  "scene": "beam_h450_yaw25_pitch-10",
+  "mode": "translation",
+  "optimizer": {
+    "formal_success": true,
+    "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+    "iterations": 79,
+    "evaluations": 93,
+    "initial_cost": 1264.5294063823962,
+    "final_cost": 1.9723371006519297,
+    "gradient_inf_norm": 0.003959511212559774,
+    "projected_gradient_inf_norm": 0.003959511212559774,
+    "tail_iteration_count": 50,
+    "tail_cost_drop": 0.0024095221154574187,
+    "tail_relative_cost_drop": 0.0012201677357881703,
+    "wall_seconds": 1.8152238109905738,
+    "cpu_seconds": 1.8141468230000015,
+    "mode": "translation",
+    "free_dimensions": [
+      0,
+      1,
+      2
+    ]
+  },
+  "initial_sha256": "a5a121b9f1a4b38a35925b6f244b74c2af12085aef5c515c47b4345f0cb68e91",
+  "cloud_sha256": "89c17f7e2de02ca1ff83578154b773796dff026189e75cdef7f313cb332901d1"
+}

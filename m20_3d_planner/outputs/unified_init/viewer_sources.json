@@ -1,0 +1,10 @@
+{
+  "runs": [
+    "../nonparallel_30deg",
+    "../open_entry_channel_30deg",
+    "../center_ray_filter/baseline_full_cloud",
+    "../center_ray_filter/radius_060",
+    "../center_ray_filter/rays_4deg",
+    "../center_ray_filter/rays_2deg"
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "scene": "beam_h430_yaw00_tilt+0",
+  "mode": "translation_yaw",
+  "optimizer": {
+    "formal_success": false,
+    "message": "STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT",
+    "iterations": 300,
+    "evaluations": 325,
+    "initial_cost": 3128.163879803466,
+    "final_cost": 2.762471328177228,
+    "gradient_inf_norm": 0.06758976501193792,
+    "projected_gradient_inf_norm": 0.032731238384254124,
+    "tail_iteration_count": 50,
+    "tail_cost_drop": 6.772788334208357e-05,
+    "tail_relative_cost_drop": 2.4516534234511325e-05,
+    "wall_seconds": 9.13146496101399,
+    "cpu_seconds": 9.09745367,
+    "mode": "translation_yaw",
+    "free_dimensions": [
+      0,
+      1,
+      2,
+      5
+    ]
+  },
+  "initial_sha256": "a5a121b9f1a4b38a35925b6f244b74c2af12085aef5c515c47b4345f0cb68e91",
+  "cloud_sha256": "14d2f21d9f854b0da4037b35a05238c5c603c4fc89241fda6a84090dd5f61526"
+}

@@ -1,0 +1,27 @@
+{
+  "scene": "tilted_corridor_20deg",
+  "mode": "translation",
+  "optimizer": {
+    "formal_success": true,
+    "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+    "iterations": 209,
+    "evaluations": 226,
+    "initial_cost": 2370.2272223970153,
+    "final_cost": 2066.4902340487665,
+    "gradient_inf_norm": 303.45466111913464,
+    "projected_gradient_inf_norm": 0.24570353969141986,
+    "tail_iteration_count": 50,
+    "tail_cost_drop": 0.00163143237159602,
+    "tail_relative_cost_drop": 7.894695347451446e-07,
+    "wall_seconds": 5.022750286996597,
+    "cpu_seconds": 5.008472777999998,
+    "mode": "translation",
+    "free_dimensions": [
+      0,
+      1,
+      2
+    ]
+  },
+  "initial_sha256": "a5a121b9f1a4b38a35925b6f244b74c2af12085aef5c515c47b4345f0cb68e91",
+  "cloud_sha256": "781df0a79177e3a93a62a189a48e87bcdf831fb49315d182ca8a404ead323eda"
+}
