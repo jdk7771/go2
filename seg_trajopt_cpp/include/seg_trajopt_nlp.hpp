@@ -8,7 +8,7 @@
 #include "IpSmartPtr.hpp"
 #include "constraint_base.hpp"
 #include "objective_base.hpp"
-#include "rbf_terrain.hpp"
+#include "height_field.hpp"
 #include "basis_function.hpp"
 
 /** 分段轨迹优化 NLP：决策变量仅为切比雪夫多项式系数（8 组，无接触力）。 */
@@ -21,8 +21,8 @@ public:
 
     void addConstraint(std::shared_ptr<ConstraintBase> constraint);
     void addObjective(std::shared_ptr<ObjectiveBase> objective);
-    void setTerrain(std::shared_ptr<RBFTerrain> terrain);
-    std::shared_ptr<RBFTerrain> getTerrain() const { return terrain_; }
+    void setTerrain(std::shared_ptr<HeightField> terrain, std::shared_ptr<HeightField> right = nullptr);
+    std::shared_ptr<HeightField> getTerrain() const { return terrain_; }
 
     void extractTrajectory(const Ipopt::Number* x,
                            std::vector<double>& Xb, std::vector<double>& Yb,
@@ -83,7 +83,7 @@ private:
 
     std::vector<std::shared_ptr<ConstraintBase>> constraints_;
     std::vector<std::shared_ptr<ObjectiveBase>> objectives_;
-    std::shared_ptr<RBFTerrain> terrain_;
+    std::shared_ptr<HeightField> terrain_, right_terrain_;
     std::shared_ptr<BasisFunction> basis_;
 
     int idx_cbx_, idx_cby_, idx_cbz_, idx_cpsi_;

@@ -2,12 +2,13 @@
 #define RBF_TERRAIN_HPP
 
 #include <vector>
+#include "height_field.hpp"
 
 /**
  * RBF (Radial Basis Function) 地形类
  * 用于计算地形高度和梯度
  */
-class RBFTerrain {
+class RBFTerrain : public HeightField {
 public:
     /**
      * 构造函数
@@ -27,7 +28,7 @@ public:
      * @param y y坐标
      * @return 地形高度
      */
-    double height(double x, double y) const;
+    double height(double x, double y) const override;
     
     /**
      * 批量计算地形高度
@@ -45,7 +46,7 @@ public:
      * @param hx 输出的∂H/∂x
      * @param hy 输出的∂H/∂y
      */
-    void gradient(double x, double y, double& hx, double& hy) const;
+    void gradient(double x, double y, double& hx, double& hy) const override;
     
     /**
      * 批量计算地形梯度
@@ -92,7 +93,7 @@ public:
     /**
      * 获取RBF中心范围
      */
-    void getBounds(double& xmin, double& xmax, double& ymin, double& ymax) const;
+    void getBounds(double& xmin, double& xmax, double& ymin, double& ymax) const override;
 
 private:
     std::vector<double> centers_x_;

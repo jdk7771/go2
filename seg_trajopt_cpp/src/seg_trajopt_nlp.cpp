@@ -43,8 +43,9 @@ void SegTrajOptNLP::addObjective(std::shared_ptr<ObjectiveBase> objective) {
     objectives_.push_back(objective);
 }
 
-void SegTrajOptNLP::setTerrain(std::shared_ptr<RBFTerrain> terrain) {
+void SegTrajOptNLP::setTerrain(std::shared_ptr<HeightField> terrain, std::shared_ptr<HeightField> right) {
     terrain_ = terrain;
+    right_terrain_ = right ? right : terrain;
 }
 
 void SegTrajOptNLP::updateDimensions() {
@@ -291,7 +292,7 @@ void SegTrajOptNLP::extractTrajectory(const Ipopt::Number* x_in,
     for (int i = 0; i < n_sample_; ++i) {
         if (terrain_) {
             Zl[i] = terrain_->height(Xl[i], Yl[i]);
-            Zr[i] = terrain_->height(Xr[i], Yr[i]);
+            Zr[i] = right_terrain_->height(Xr[i], Yr[i]);
         } else {
             Zl[i] = 0.0;
             Zr[i] = 0.0;

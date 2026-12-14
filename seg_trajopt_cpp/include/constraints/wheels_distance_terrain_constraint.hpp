@@ -2,15 +2,15 @@
 #define WHEELS_DISTANCE_TERRAIN_CONSTRAINT_HPP
 
 #include "constraint_base.hpp"
-#include "rbf_terrain.hpp"
+#include "height_field.hpp"
 #include <memory>
 #include <vector>
 
 class WheelsDistanceTerrainConstraint : public ConstraintBase {
 public:
     WheelsDistanceTerrainConstraint(int n_coeff, int n_sample,
-                                    std::shared_ptr<RBFTerrain> terrain,
-                                    double min_dist, double max_dist);
+                                    std::shared_ptr<HeightField> terrain,
+                                    double min_dist, double max_dist, std::shared_ptr<HeightField> right = nullptr);
     ~WheelsDistanceTerrainConstraint() override = default;
 
     int getNumConstraints() const override { return n_sample_; }
@@ -22,7 +22,7 @@ public:
 private:
     int n_coeff_, n_sample_;
     double min_dist_sq_, max_dist_sq_;
-    std::shared_ptr<RBFTerrain> terrain_;
+    std::shared_ptr<HeightField> terrain_, right_terrain_;
     int idx_clx_, idx_cly_, idx_crx_, idx_cry_;
     std::vector<double> s_samples_;
     std::vector<double> Phi_;

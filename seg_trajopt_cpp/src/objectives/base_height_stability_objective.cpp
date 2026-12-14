@@ -2,7 +2,7 @@
 #include "polynomial.hpp"
 
 BaseHeightStabilityObjective::BaseHeightStabilityObjective(
-    int n_coeff, int n_sample, std::shared_ptr<RBFTerrain> terrain,
+    int n_coeff, int n_sample, std::shared_ptr<HeightField> terrain,
     double clear_z_nominal, double weight)
     : n_coeff_(n_coeff), n_sample_(n_sample),
       clear_z_nominal_(clear_z_nominal),

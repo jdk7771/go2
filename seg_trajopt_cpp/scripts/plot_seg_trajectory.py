@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-可视化分段轨迹优化的初始解与最终解，叠加 RBF 地形。
+可视化分段轨迹优化的初始解与最终解，叠加基座参考地形。
 用法: python3 plot_seg_trajectory.py [输出目录] [--no-show]
 读取 输出目录/ 下的 initial_trajectory.txt、final_trajectory.txt、terrain_grid.txt（若有），
 绘制 2D (xy) 与 3D (xyz) 轨迹对比图；另存 kinematics 图（对路径参数 s 的导数：|dr/ds|、||d²r/ds²||、dψ/ds）。
@@ -194,7 +194,7 @@ def main():
         ax1.plot(final['xr'], final['yr'], 'r-.', linewidth=1, alpha=0.6)
     ax1.set_xlabel('x (m)')
     ax1.set_ylabel('y (m)')
-    ax1.set_title('Trajectory comparison (xy) + RBF terrain')
+    ax1.set_title('Trajectory comparison (xy) + reference terrain')
     ax1.legend(loc='best', fontsize=8)
     ax1.set_aspect('equal')
     ax1.grid(True, alpha=0.3)
@@ -203,7 +203,7 @@ def main():
     ax2 = fig.add_subplot(1, 2, 2, projection='3d')
     if terrain is not None:
         X, Y, Z = terrain
-        ax2.plot_surface(X, Y, Z, cmap='terrain', alpha=0.5, rstride=2, cstride=2, label='RBF terrain')
+        ax2.plot_surface(X, Y, Z, cmap='terrain', alpha=0.5, rstride=2, cstride=2)
     if init is not None:
         ax2.plot(init['xb'], init['yb'], init['zb'], 'b-o', markersize=2, label='Initial (base)', alpha=0.9)
         ax2.plot(init['xl'], init['yl'], init['zl'], 'c--', linewidth=1.2, label='Initial (L wheel)', alpha=0.8)
@@ -215,7 +215,7 @@ def main():
     ax2.set_xlabel('x (m)')
     ax2.set_ylabel('y (m)')
     ax2.set_zlabel('z (m)')
-    ax2.set_title('3D: RBF terrain + base & wheels')
+    ax2.set_title('3D: reference terrain + base & wheels')
     ax2.legend(loc='best', fontsize=7)
 
     plt.tight_layout()

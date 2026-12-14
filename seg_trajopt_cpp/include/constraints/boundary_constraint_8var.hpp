@@ -2,7 +2,7 @@
 #define BOUNDARY_CONSTRAINT_8VAR_HPP
 
 #include "constraint_base.hpp"
-#include "rbf_terrain.hpp"
+#include "height_field.hpp"
 #include "basis_function.hpp"
 #include <memory>
 
@@ -12,7 +12,7 @@ public:
                            double x0, double y0, double psi0,
                            double x1, double y1, double psi1,
                            double clear_z,
-                           const RBFTerrain& terrain,
+                           const HeightField& terrain,
                            std::shared_ptr<BasisFunction> basis = nullptr,
                            double wheels_nominal = 0.5,
                            double base_xy_tol = 0.0,
@@ -37,7 +37,7 @@ private:
     double base_z_tol_;
     double base_yaw_tol_;
     double wheel_xy_tol_;
-    const RBFTerrain& terrain_;
+    const HeightField& terrain_;
     std::shared_ptr<BasisFunction> basis_;
     double* Phi0_;
     double* Phi1_;

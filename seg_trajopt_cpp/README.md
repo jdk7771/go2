@@ -21,7 +21,7 @@
 3. `clx`, `cly`：左轮接触点水平位置 `(x_l, y_l)` 的系数
 4. `crx`, `cry`：右轮接触点水平位置 `(x_r, y_r)` 的系数
 
-**轮心高度**不显式优化：`z_l = h(x_l, y_l)`，`z_r = h(x_r, y_r)`。
+**轮地接触点高度**由所选支撑面给定：`z_l = h(x_l, y_l)`，`z_r = h(x_r, y_r)`。
 
 ---
 
@@ -65,7 +65,7 @@
 
 ### 2 TrajectoryBoundsConstraint8Var
 
-对所有采样点：`x_b,y_b,x_l,y_l,x_r,y_r` 落在 RBF 中心包围盒加 `TERRAIN_MARGIN` 的矩形内。
+所有采样点的基座和轮端 XY 都受矩形边界约束。RBF 模式使用中心包围盒加 `TERRAIN_MARGIN`，观测栅格模式使用三个输入网格的联合包围盒，并单独检查各自有效域。
 
 ### 3 CoefficientNormConstraint（1 维）
 
@@ -97,5 +97,48 @@
 
 默认 `sqrt(0.1) <= d_{lr} <= 1.0`（即平方在 `[0.1, 1]`）。
 
-## 6. 运行
-./run_and_visualize.sh ../../test/terrain_res seg_out
+## 6. 按观测支撑面求解滚动段
+
+默认命令继续读取 `data_dir/rbf.json`。新增的 `--support-grids BASE LEFT RIGHT` 显式指定基座高度参考面、左轮接触面、右轮接触面；三个参数可以指向同一文件。一个文件只描述一张固定的、能在世界 XY 平面上单值投影的支撑面。一段求解内不切层。基座投影也要求在其参考面有效域内，因此本模式适用于有连续基座参考面的滚动段。
+
+从仓库根目录运行，以下相对路径假定两个工程同级。导出器使用 NumPy、SciPy 和 `3d_ability` 的 Python 建图后端。先用世界坐标（米）给出建图窗口中心、列出候选支撑面的 ID，再选择对应面片。点云、窗口、视点和建图配置需一致。
+
+```bash
+export PYTHONPATH="../3d_ability/src${PYTHONPATH:+:$PYTHONPATH}"
+python3 seg_trajopt_cpp/scripts/export_support_grid.py scan.pcd --center 0 0 0.3
+python3 seg_trajopt_cpp/scripts/export_support_grid.py scan.pcd --center 0 0 0.3 \
+  --patch 0 --output ground.grid --resolution 0.04 --max-edge 0.08 --mu 0.3
+
+./seg_trajopt_cpp/build/seg_trajopt_cpp data_dir new_results \
+  --support-grids ground.grid ground.grid ground.grid
+```
+
+也可以一次导出整帧地图。单层与多层使用相同的文件结构。
+
+```bash
+python3 seg_trajopt_cpp/scripts/export_support_grid.py scan.pcd --center 0 0 0.3 \
+  --map-dir scan-map --height-model auto --resolution 0.04 --max-edge 0.08 --mu 0.3
+```
+
+`scan-map/map.json` 记录本帧世界坐标窗口、面片与层 ID、角色、拟合误差、支撑置信度、射线验证标志及相邻面片间的候选过渡。每个可用支撑面对应一个 `support-ID.grid`，不可生成网格的候选面保留原因。候选过渡记录两侧端点、落差、间隙及净空，净空无有限观测值时为 JSON null。ID 仅在这一帧内有效。`obstacles.npz` 保存世界轴对齐体素的首节点中心、分辨率、占据掩码、障碍有符号距离场及观测 log-odds，数组索引为 x、y、z。三维避障与跨阶调度可以读取这些数据；当前滚动求解器消费选定的三个支撑栅格。
+
+`geometry.npz` 保留建图窗口内的体素质心、每个体素的点数、所有面片的点索引和局部有效域有符号距离（索引顺序为 u、v）。`map.json` 中每个面片的 `chart` 给出局部坐标轴、域原点、分辨率、观测边界、数组键及上游拟合系数。用 `w = a + bu + cv + du² + euv + fv²` 和 `p_world = origin + frame @ [u, v, w]` 可以恢复几何，包括未通过滚动筛选的面片。绘图时三个视图共用世界坐标范围与高度色标。中图是上游分片几何，右图是对应轮地查询模型的正裕量节点。
+
+```bash
+python3 seg_trajopt_cpp/scripts/plot_support_map.py scan-map comparison.png
+```
+
+默认 `--height-model auto` 对通过原建图器残差阈值的平面采用面片平面高度。其他面片比较局部三次张量积 B 样条与观测线性插值，在固定留出的 20% 点上检验 P95 高度残差。至少有 20 个可比较的留出点，且样条误差低于插值误差并满足建图器的 `split_p95` 阈值时，才用全片观测重拟合样条。其余情况使用观测插值。也可指定 `--height-model observed` 或 `spline --knot-spacing 0.18` 做对照；结点间距单位为米。平滑结果与局部观测不一致的节点会被剔除。最终 NLP 查询的是导出栅格的双线性高度与梯度。
+
+- `--patch 0` 和参数数值是示例；按点云覆盖、采样间距及地面摩擦选择。可通过 `--viewpoint X Y Z` 传入已知传感器原点。高度样本取自该面片的观测点（体素质心）。在 XY 上三角剖分并插值到规则网格，剔除过长边和超出上游面片有效域的采样点。仅保留四角都有支撑且双线性高度的最大坡度满足 `||∇h|| ≤ μ` 的单元，有效域在边缘再保守收缩。小于采样分辨率的几何细节仍可能丢失。
+- 新文件首行为 `SUPPORT_GRID_V1 nx ny x0 y0 spacing`，后续每行是节点的高度和有效域裕量（米）。节点按 y 行、x 列递增，从世界坐标 `(x0,y0)` 开始。边框裕量为负。域外的有限高度仅供求解器试探，正裕量才可作为最终支撑。双线性插值在网格线处使用单侧导数。
+- `data_dir` 提供同一世界坐标系下的 `waypoints_segmented.txt`，照常选取首段标签 1。此模式使用各面的有效域与坡度筛选，不读取旧二维 RBF 分区。NLP 使用采样点处的域约束，导出最终轨迹前按 Chebyshev 导数上界递归检查整个区间；若无法确认正裕量，返回失败。机身三维净空、动力学可行性及跨面切换仍需单独处理。
+- `terrain_grid.txt` 展示基座参考面，其有效域外为 NaN。左右轮输出的 z 分别来自各自支撑面。`initial_trajectory.txt` 是初值，`final_trajectory.txt` 是本次求解和域检查都成功后的结果；运行比较请使用各自的输出目录。
+
+可用含噪楼梯和弯坡验证建图，并对不同左右支撑面及缺测条带运行有限差分与端到端回归：
+
+```bash
+python3 seg_trajopt_cpp/tests/check_support_grids.py seg_trajopt_cpp/build/seg_trajopt_cpp
+python3 seg_trajopt_cpp/tests/compare_stair_maps.py --seed 42 --figure stair-comparison.png
+python3 seg_trajopt_cpp/tests/compare_spline_normals.py --seed 42 --figure spline-normals.png
+```

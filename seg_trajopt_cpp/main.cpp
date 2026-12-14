@@ -1,6 +1,6 @@
 /**
  * 分段轨迹优化：第一段 rollable 路径，8 组切比雪夫系数（基座 xyzψ + 左右轮 xy），
- * 轮心高度由 RBF 地形隐式给定。Ipopt 求解。
+ * 轮地接触高度由所选支撑面给定。Ipopt 求解。
  */
 #include <stddef.h>
 #include <iostream>
@@ -34,6 +34,8 @@
 #include "objectives/yaw_path_alignment_objective.hpp"
 #include "rbf_terrain.hpp"
 #include "json_reader.hpp"
+#include "constraints/support_domain_constraint.hpp"
+#include <limits>
 #include "basis_function.hpp"
 #include "chebyshev_basis.hpp"
 #include "polynomial.hpp"
@@ -114,10 +116,11 @@ static bool writeTrajectoryFile(const std::string& path,
             << Xl[i] << " " << Yl[i] << " " << Zl[i] << " "
             << Xr[i] << " " << Yr[i] << " " << Zr[i] << "\n";
     }
-    return true;
+    out.close();
+    return static_cast<bool>(out);
 }
 
-static bool writeTerrainGrid(const std::string& path, const RBFTerrain& terrain,
+static bool writeTerrainGrid(const std::string& path, const HeightField& terrain, const SupportGrid* grid,
                              double xmin, double xmax, double ymin, double ymax,
                              int nx, int ny) {
     if (nx < 2 || ny < 2) return false;
@@ -129,7 +132,9 @@ static bool writeTerrainGrid(const std::string& path, const RBFTerrain& terrain,
         double y = (ny == 1) ? ymin : ymin + (ymax - ymin) * static_cast<double>(j) / (ny - 1);
         for (int i = 0; i < nx; ++i) {
             double x = (nx == 1) ? xmin : xmin + (xmax - xmin) * static_cast<double>(i) / (nx - 1);
-            out << terrain.height(x, y) << "\n";
+            double dx, dy;
+            const bool valid = !grid || grid->margin(x, y, dx, dy) >= 0.;
+            out << (valid ? terrain.height(x, y) : std::numeric_limits<double>::quiet_NaN()) << "\n";
         }
     }
     return true;
@@ -157,6 +162,11 @@ int main(int argc, char** argv) {
 
     auto t_total_start = std::chrono::high_resolution_clock::now();
 
+    const bool grid_mode = argc == 7 && std::string(argv[3]) == "--support-grids";
+    if (argc > 3 && !grid_mode) {
+        std::cerr << "Usage: seg_trajopt_cpp [data_dir [out_dir [--support-grids BASE LEFT RIGHT]]]\n";
+        return 1;
+    }
     std::string data_dir = (argc > 1) ? argv[1] : std::string("terrain_res");
     if (data_dir.back() != '/') data_dir += '/';
     std::string rbf_file = data_dir + std::string("rbf.json");
@@ -173,13 +183,26 @@ int main(int argc, char** argv) {
 #endif
     }
 
-    std::vector<double> centers_x, centers_y, weights;
-    double sigma;
-    if (!JSONReader::readRBFParams(rbf_file, centers_x, centers_y, weights, sigma)) {
-        std::cerr << "Failed to read RBF from " << rbf_file << std::endl;
-        return -1;
+    std::shared_ptr<HeightField> terrain, left, right;
+    SupportGrids grids{};
+    if (grid_mode) {
+        try {
+            for (size_t i = 0; i < grids.size(); ++i)
+                grids[i] = std::make_shared<SupportGrid>(argv[4+i]);
+        } catch (const std::exception& error) {
+            std::cerr << error.what() << '\n';
+            return 1;
+        }
+        terrain = grids[0];
+        left = grids[1];
+        right = grids[2];
+    } else {
+        std::vector<double> centers_x, centers_y, weights;
+        double sigma;
+        if (!JSONReader::readRBFParams(rbf_file, centers_x, centers_y, weights, sigma)) return 1;
+        terrain = std::make_shared<RBFTerrain>(centers_x, centers_y, weights, sigma);
+        left = right = terrain;
     }
-    auto terrain = std::make_shared<RBFTerrain>(centers_x, centers_y, weights, sigma);
 
     std::vector<double> wp_x, wp_y;
     if (!WaypointReader::readFirstRollableSegment(waypoints_file, wp_x, wp_y)) {
@@ -187,12 +210,16 @@ int main(int argc, char** argv) {
         return -1;
     }
     const int n_wp = static_cast<int>(wp_x.size());
+    if (n_wp < 2) {
+        std::cerr << "A rolling segment needs at least two waypoints.\n";
+        return 1;
+    }
     std::cout << "First rollable segment: " << n_wp << " waypoints" << std::endl;
 
     double x0 = wp_x.front(), y0 = wp_y.front();
     double x1 = wp_x.back(), y1 = wp_y.back();
 
-    std::shared_ptr<BasisFunction> basis = std::make_shared<ChebyshevBasis>();
+    auto basis = std::make_shared<ChebyshevBasis>();
     Polynomial::set_basis(basis);
 
     std::vector<double> s_wp(n_wp), xb_wp(n_wp), yb_wp(n_wp), zb_wp(n_wp), psi_wp(n_wp);
@@ -228,7 +255,7 @@ int main(int argc, char** argv) {
                                  basis, cbx, cby, cbz, cpsi, clx, cly, crx, cry);
 
     Ipopt::SmartPtr<SegTrajOptNLP> nlp = new SegTrajOptNLP(N_COEFF, N_SAMPLE, basis);
-    nlp->setTerrain(terrain);
+    nlp->setTerrain(left, right);
     std::vector<std::pair<std::string, std::shared_ptr<ObjectiveBase>>> objective_terms;
 
     std::vector<Ipopt::Number> x0_vec(nlp->getNumVars(), 0.0);
@@ -250,12 +277,21 @@ int main(int argc, char** argv) {
     if (writeTrajectoryFile(out_dir + "initial_trajectory.txt", Xb0, Yb0, Zb0, Psib0, Xl0, Yl0, Zl0, Xr0, Yr0, Zr0))
         std::cout << "Initial trajectory written to " << out_dir << "initial_trajectory.txt" << std::endl;
 
-    double xmin = *std::min_element(centers_x.begin(), centers_x.end()) - TERRAIN_MARGIN;
-    double xmax = *std::max_element(centers_x.begin(), centers_x.end()) + TERRAIN_MARGIN;
-    double ymin = *std::min_element(centers_y.begin(), centers_y.end()) - TERRAIN_MARGIN;
-    double ymax = *std::max_element(centers_y.begin(), centers_y.end()) + TERRAIN_MARGIN;
+    double xmin, xmax, ymin, ymax;
+    terrain->getBounds(xmin, xmax, ymin, ymax);
+    if (grid_mode) {
+        for (const auto& grid : grids) {
+            double xlo, xhi, ylo, yhi;
+            grid->getBounds(xlo, xhi, ylo, yhi);
+            xmin = std::min(xmin, xlo); xmax = std::max(xmax, xhi);
+            ymin = std::min(ymin, ylo); ymax = std::max(ymax, yhi);
+        }
+    } else {
+        xmin -= TERRAIN_MARGIN; xmax += TERRAIN_MARGIN;
+        ymin -= TERRAIN_MARGIN; ymax += TERRAIN_MARGIN;
+    }
 
-    if (writeTerrainGrid(out_dir + "terrain_grid.txt", *terrain, xmin, xmax, ymin, ymax, 100, 100))
+    if (writeTerrainGrid(out_dir + "terrain_grid.txt", *terrain, grids[0].get(), xmin, xmax, ymin, ymax, 100, 100))
         std::cout << "Terrain grid written to " << out_dir << "terrain_grid.txt" << std::endl;
 
     auto boundary_constraint = std::make_shared<BoundaryConstraint8Var>(
@@ -268,21 +304,26 @@ int main(int argc, char** argv) {
     nlp->addConstraint(std::make_shared<CoefficientNormConstraint>(
         nlp->getNumVars(), COEFF_NORM_MAX));
 
+    std::shared_ptr<SupportDomainConstraint> support_domain;
+    if (grid_mode) {
+        support_domain = std::make_shared<SupportDomainConstraint>(N_COEFF, N_SAMPLE, grids, basis);
+        nlp->addConstraint(support_domain);
+    }
     auto seg_reader = std::make_shared<SegmentationReader>();
     const std::string seg_file = data_dir + "terrain_segmentation_data.txt";
-    const bool seg_loaded = seg_reader->load(seg_file);
+    const bool seg_loaded = !grid_mode && seg_reader->load(seg_file);
     if (seg_loaded) {
         nlp->addConstraint(std::make_shared<RollableRegionConstraint>(
             N_COEFF, N_SAMPLE, seg_reader, ROLLABLE_HARD_THRESHOLD, ROLLABLE_INCLUDE_WHEELS, ROLLABLE_HARD_BUFFER));
         std::cout << "Rollable constraint: " << seg_file << std::endl;
-    } else {
+    } else if (!grid_mode) {
         std::cerr << "Warning: no segmentation file (" << seg_file << "), skipping rollable hard constraint.\n";
     }
 
     nlp->addConstraint(std::make_shared<WheelBaseDistanceTerrainConstraint>(
-        N_COEFF, N_SAMPLE, terrain, WHEEL_BASE_MIN, WHEEL_BASE_MAX));
+        N_COEFF, N_SAMPLE, left, WHEEL_BASE_MIN, WHEEL_BASE_MAX, right));
     nlp->addConstraint(std::make_shared<WheelsDistanceTerrainConstraint>(
-        N_COEFF, N_SAMPLE, terrain, WHEELS_MIN, WHEELS_MAX));
+        N_COEFF, N_SAMPLE, left, WHEELS_MIN, WHEELS_MAX, right));
 
     {
         auto obj_x0 = std::make_shared<InitialGuessProximityObjective>(
@@ -306,6 +347,7 @@ int main(int argc, char** argv) {
     std::cout << "\n--- NLP summary ---\n"
               << "  variables: 8 x " << N_COEFF << " Chebyshev coeffs; samples: " << N_SAMPLE << "\n"
               << "  hard: boundary (box), traj bounds, coeff mean-square <= " << COEFF_NORM_MAX << "^2"
+              << (grid_mode ? ", three fixed support domains" : "")
               << (seg_loaded ? ", rollable" : "") << ", wheel-base, wheel-wheel\n"
               << "  objectives: initial-guess proximity, base height vs terrain, yaw-path alignment\n\n";
 
@@ -324,7 +366,14 @@ int main(int argc, char** argv) {
     app->Options()->SetIntegerValue("limited_memory_max_history", 6);
     app->Options()->SetStringValue("nlp_scaling_method", "gradient-based");
     app->Options()->SetNumericValue("nlp_scaling_max_gradient", 50.0);
-    app->Options()->SetStringValue("mu_strategy", "adaptive");
+    if (support_domain && support_domain->coversTrajectory(x0_vec.data())) {
+        // A verified reference is already inside the support corridors. Start
+        // with a small barrier to avoid driving a short segment away from it.
+        app->Options()->SetStringValue("mu_strategy", "monotone");
+        app->Options()->SetNumericValue("mu_init", 1e-4);
+    } else {
+        app->Options()->SetStringValue("mu_strategy", "adaptive");
+    }
     app->Options()->SetIntegerValue("watchdog_shortened_iter_trigger", 4);
 
     if (app->Initialize() != Ipopt::Solve_Succeeded) {
@@ -338,11 +387,24 @@ int main(int argc, char** argv) {
     auto t_solve_done = std::chrono::high_resolution_clock::now();
 
     auto t_write_start = std::chrono::high_resolution_clock::now();
+    if (grid_mode) {
+        if (!nlp->hasSolution() || (status != Ipopt::Solve_Succeeded && status != Ipopt::Solved_To_Acceptable_Level)) {
+            std::cerr << "Support-grid solve failed, Ipopt status " << status << '\n';
+            return 1;
+        }
+        if (!support_domain->coversTrajectory(nlp->getSolution().data())) {
+            std::cerr << "Could not verify positive support margin over the entire trajectory.\n";
+            return 1;
+        }
+    }
     if (nlp->hasSolution()) {
         std::vector<double> Xb1, Yb1, Zb1, Psib1, Xl1, Yl1, Zl1, Xr1, Yr1, Zr1;
         nlp->extractTrajectory(nullptr, Xb1, Yb1, Zb1, Psib1, Xl1, Yl1, Zl1, Xr1, Yr1, Zr1);
-        if (writeTrajectoryFile(out_dir + "final_trajectory.txt", Xb1, Yb1, Zb1, Psib1, Xl1, Yl1, Zl1, Xr1, Yr1, Zr1))
-            std::cout << "Final trajectory written to " << out_dir << "final_trajectory.txt" << std::endl;
+        if (!writeTrajectoryFile(out_dir + "final_trajectory.txt", Xb1, Yb1, Zb1, Psib1, Xl1, Yl1, Zl1, Xr1, Yr1, Zr1)) {
+            std::cerr << "Could not write final trajectory to " << out_dir << '\n';
+            return 1;
+        }
+        std::cout << "Final trajectory written to " << out_dir << "final_trajectory.txt" << std::endl;
 
         const auto& sol = nlp->getSolution();
         if (!sol.empty()) {

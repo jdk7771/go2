@@ -3,12 +3,12 @@
 #include <vector>
 
 WheelsDistanceTerrainConstraint::WheelsDistanceTerrainConstraint(
-    int n_coeff, int n_sample, std::shared_ptr<RBFTerrain> terrain,
-    double min_dist, double max_dist)
+    int n_coeff, int n_sample, std::shared_ptr<HeightField> terrain,
+    double min_dist, double max_dist, std::shared_ptr<HeightField> right)
     : n_coeff_(n_coeff), n_sample_(n_sample),
       min_dist_sq_(min_dist * min_dist),
       max_dist_sq_(max_dist * max_dist),
-      terrain_(std::move(terrain)) {
+      terrain_(terrain), right_terrain_(right ? right : terrain) {
     idx_clx_ = 4 * n_coeff_;
     idx_cly_ = 5 * n_coeff_;
     idx_crx_ = 6 * n_coeff_;
@@ -27,7 +27,7 @@ void WheelsDistanceTerrainConstraint::eval_g(const double* x, double* g) {
     Polynomial::eval(Phi_.data(), n_sample_, x + idx_cry_, n_coeff_, Yr.data());
     for (int i = 0; i < n_sample_; ++i) {
         double zl = terrain_->height(Xl[i], Yl[i]);
-        double zr = terrain_->height(Xr[i], Yr[i]);
+        double zr = right_terrain_->height(Xr[i], Yr[i]);
         double dx = Xr[i] - Xl[i], dy = Yr[i] - Yl[i], dz = zr - zl;
         g[i] = dx * dx + dy * dy + dz * dz;
     }
@@ -45,9 +45,9 @@ void WheelsDistanceTerrainConstraint::eval_jac_g(const double* x, double* values
         const double* phi = Phi_.data() + i * n_coeff_;
         double ghx_l, ghy_l, ghx_r, ghy_r;
         terrain_->gradient(Xl[i], Yl[i], ghx_l, ghy_l);
-        terrain_->gradient(Xr[i], Yr[i], ghx_r, ghy_r);
+        right_terrain_->gradient(Xr[i], Yr[i], ghx_r, ghy_r);
         double zl = terrain_->height(Xl[i], Yl[i]);
-        double zr = terrain_->height(Xr[i], Yr[i]);
+        double zr = right_terrain_->height(Xr[i], Yr[i]);
         double dx = Xr[i] - Xl[i], dy = Yr[i] - Yl[i], dz = zr - zl;
         for (int j = 0; j < n_coeff_; ++j) values[idx++] = (-2.0 * dx - 2.0 * dz * ghx_l) * phi[j];
         for (int j = 0; j < n_coeff_; ++j) values[idx++] = (-2.0 * dy - 2.0 * dz * ghy_l) * phi[j];

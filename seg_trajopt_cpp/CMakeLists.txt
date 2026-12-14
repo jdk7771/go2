@@ -52,6 +52,8 @@ set(SHARED_SOURCES
 
 set(SEG_SOURCES
     src/seg_trajopt_nlp.cpp
+    src/support_grid.cpp
+    src/constraints/support_domain_constraint.cpp
     src/segmentation_reader.cpp
     src/constraints/boundary_constraint_8var.cpp
     src/constraints/wheel_base_distance_terrain_constraint.cpp
