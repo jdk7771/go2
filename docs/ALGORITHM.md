@@ -1,505 +1,534 @@
-# 1. Problem Formulation
+# M20 四轮足规划算法 · 从点云到接触切换与闭环跟踪
 
-本文只描述当前源码能够确认的算法与数学模型。除明确标为 **Design / Intended formulation** 的内容外，公式均对应当前实现；无法从代码确认的物理含义标为 **UNKNOWN**。
+本文依据 `3d_ability` 当前源码，以[第七轮地形实验](../3d_ability/scripts/probe_terrain.py)为例，说明规划器怎样确定四个轮子的支撑位置、抬轮顺序和机身运动。
 
-给定由高斯 RBF 表示的连续 2.5D 地形
+上层加权 A* 搜索四轮都有支撑的机身位姿。遇到跨层或跨障连接时，局部 A* 搜索单轮摆动和三轮支撑的顺序。随后把机身和四轮放在同一时间轴上，用三次 B 样条联合调整姿态和轮位，最后用 M20 模型复核并在 MuJoCo 中跟踪。
 
-\[
-z=f(x,y),
-\]
+**粗搜索端点决定各轮的标称起落点。** 局部搜索决定哪一轮先动、摆动占多少个格点。轨迹优化默认只允许各轮沿航向微调最多 4 mm。四腿各自采样多个二维落足点、再联合选择构型的方案仍处于[几何试验阶段](foothold_planning.md)。
 
-以及二维起终点、机器人几何参数和摩擦参数，工程按两级方法求解：先在平面状态空间中生成粗路径，再以 Chebyshev 系数参数化基座和双轮轨迹并求解非线性规划。通用求解器还显式优化左右接触力。
+## 1. 从哪里开始读
 
-期望输出包括：
-
-- coarse path：\(p_0,\ldots,p_M\)，\(p_i=(x_i,y_i)\)；
-- base trajectory：\(q_b(s)=[x_b,y_b,z_b,\psi]^T\)；
-- left/right wheel trajectory：\(q_l(s),q_r(s)\)；
-- 在 `trajopt_cpp` 中的离散接触力 \(f_l(s_i),f_r(s_i)\)。
-
-**Design / Intended formulation.** 一条完整路线应经过地形分区、区域感知粗规划、路径分段、分别求解 roll/lift 段并连续拼接，同时满足几何、地形接触、摩擦与平衡条件。
-
-**Current implementation.** 这些步骤由多个独立可执行程序组成；roll/lift 求解器各自只读取第一段目标标签，未实现全段遍历与拼接。几何条件多为硬约束；通用求解器的接触刚度、力平衡、力矩平衡和摩擦锥是软目标，不是严格可行性条件。
-
-# 2. RBF Terrain Representation
-
-滚动细化器还支持按基座参考面及左右轮分别指定观测支撑栅格。该模式对每个有界支撑面分别选择平面、局部三次 B 样条或观测插值，从点云质心生成高度、梯度和有效域裕量；粗规划、抬腿段和通用优化器仍使用下述 RBF 流程。[观测支撑面输入与运行方式](../seg_trajopt_cpp/README.md#6-按观测支撑面求解滚动段)
-
-### 滚动规划的点云地图选型
-
-一个踏面对应一个有观测边界的支撑面，可返回高度和朝上法向；同一 XY 处允许存在多个不同层的支撑面。立板、悬挑与未拟合的障碍回波保留在三维障碍层。同一面片内部的几何光滑性有利于连续优化，踏面之间的高度跳变则由过渡边描述。后端可固定每段支撑面，分别对接触和摆动相施加约束。当前实现已接通固定面片滚动段。
-
-合成对照使用 4 个深 0.30 m 的水平踏面和 3 个高 0.15 m 的立板，点距约 0.02 m，XYZ 高斯噪声标准差分别为 1、1、3 mm。三个随机种子（7、42、103）下都从未标注点云分出了四个支撑面。表中为距踏步内边缘至少 6 cm 的独立查询点，指标是绝对高度误差的 P95；每组参数固定，未做最优调参。全局高斯基线使用仓库的 0.14 m 带宽、0.08 m 中心间距与重新拟合的岭回归权重，全局和片内三次 B 样条名义结点间距均为 0.18 m。点云分片由 `3d_ability` 完成。
-
-| 模型 | 踏面内部 P95 高度误差 | 内部覆盖率 |
-| --- | ---: | ---: |
-| 全局高斯 RBF | 16.4–16.7 mm | 100% |
-| 全局 B 样条 | 26.0–26.1 mm | 100% |
-| 有界分片平面 | 0.27–0.32 mm | 100% |
-| 有界片内 B 样条 | 0.87–1.07 mm | 100% |
-
-在距台阶边缘 2 cm 内，两种全局基线都有高度输出，但 P95 误差为 73–79 mm。有界平面只给出 0.6–3.8% 的候选支撑，说明在这组分辨率和裕量下，窄踏面可能缺少有效落点。这个比较同时报告覆盖率和有输出位置的误差，使用的是合成点云而非实梯实测。复现实验见 [楼梯对照脚本](../seg_trajopt_cpp/tests/compare_stair_maps.py)。
-
-## 2.1 Current C++ model
-
-`trajopt_cpp/src/rbf_terrain.cpp` 和 CUDA kernel 使用相同核函数。中心 \(c_i=(c_{xi},c_{yi})\)、权重 \(w_i\)、带宽 \(\sigma>0\) 定义
-
-\[
-\phi_i(x,y)=\exp\!\left[-\frac{(x-c_{xi})^2+(y-c_{yi})^2}{2\sigma^2}\right],
-\qquad
-f(x,y)=\sum_{i=1}^{N}w_i\phi_i(x,y).
-\]
-
-解析梯度为
-
-\[
-f_x=\frac{\partial f}{\partial x}
-=\sum_i w_i\phi_i\left(-\frac{x-c_{xi}}{\sigma^2}\right),
-\qquad
-f_y=\frac{\partial f}{\partial y}
-=\sum_i w_i\phi_i\left(-\frac{y-c_{yi}}{\sigma^2}\right).
-\]
-
-未归一化向上法向和单位法向为
-
-\[
-n_u=[-f_x,-f_y,1]^T,
-\qquad
-\hat n=\frac{n_u}{\sqrt{f_x^2+f_y^2+1}}.
-\]
-
-代码在法向范数判断中使用 \(10^{-8}\)；理论上该范数至少为 1，fallback `[0,0,1]` 只是防御分支。
-
-`JSONReader` 只读取：
-
-- `cur_rbf_grid`：\(N\times2\) centers；
-- `rbf_weight`：长度 \(N\) 的 weights。
-
-二者长度必须一致。C++ reader 不从 JSON 读取 \(\sigma\)，而是在 `trajopt_cpp/src/json_reader.cpp` 和 `terrain_friction_segment/src/json_reader.cpp` 中固定赋值 `0.14`。`solve_casadi.py` 与 `trajopt_sdf.py` 的运行入口也设置 `0.14`；`geometry/terrain.py` 是单中心演示模型，示例 `ell=0.35`，不属于 C++ 数据链。`RBF_LIO.pdf` 报告的论文实验值为 `0.04 m`，不能据此推断本仓库输入应自动采用该值。
-
-本仓库没有实现 RBF-LIO 的点云处理、中心在线选择、权重递归更新或 LIO 状态估计。
-
-# 3. Friction-Aware Terrain Segmentation
-
-对规则网格点 \((x_j,y_j)\)，CUDA kernel 计算 \(f_x,f_y,\hat n\)。令坡角
-
-\[
-\alpha=\arctan\sqrt{f_x^2+f_y^2},
-\qquad
-\hat n_z=\frac{1}{\sqrt{1+f_x^2+f_y^2}}.
-\]
-
-源码把竖直支撑力落在库仑摩擦锥内写为
-
-\[
-\hat n_z\ge \frac{1}{\sqrt{1+\mu^2}},
-\]
-
-等价于
-
-\[
-\sqrt{f_x^2+f_y^2}\le\mu
-\quad\Longleftrightarrow\quad
-\alpha\le\arctan\mu.
-\]
-
-分类为
-
-\[
-L(x,y)=
-\begin{cases}
-1,&\hat n_z\ge 1/\sqrt{1+\mu^2}\quad(rollable),\\
-0,&\text{otherwise}\quad(lift).
-\end{cases}
-\]
-
-因此更大的 \(\mu\) 降低 \(n_z\) 阈值，使更多陡坡被标为 rollable；更小的 \(\mu\) 更严格。CLI 默认 `mu=0.3`，并将输入截断到 `[0.1,1.0]`。当前网格为 `512 x 512`，边界是 RBF centers 包围盒向外扩 `0.3 m`。每个 CUDA thread 遍历全部 centers，复杂度约为 \(O(n_xn_yN)\)。高度网格随后在 CPU 上重新计算，用于文本与图片输出。
-
-这里没有概率分类、粗糙度模型或空间变化摩擦系数；标签是二值坡度可行性结果。
-
-# 4. Region-Aware RRT*
-
-实现位于 `terrain_friction_segment/src/rrt_star_region.cpp`。
-
-## 4.1 State, sampling, and steering
-
-- 状态空间：分区网格边界内的二维矩形 \(\mathcal X=[x_{min},x_{max}]\times[y_{min},y_{max}]\)。
-- 采样：固定随机种子 `0`；概率 `0.1` 直接采 goal，否则在矩形中均匀采样。
-- nearest：先用 `64 x 64` bucket 空间索引，在局部桶中找距离不超过 `(3*step_length)^2` 的最近节点；若没有候选，再全树扫描。
-- steering：若样本距离不超过 `step_length=0.15`，直接到样本，否则沿直线前进 `0.15`。
-- near nodes：固定 `rewire_radius=0.5`，不是随节点数缩小的半径。
-
-## 4.2 Validity and edge cost
-
-当前唯一显式状态有效性检查是新节点落在矩形边界内。源码没有障碍物碰撞检测，也没有禁止 label `0`；两类标签都可通过。
-
-边 \(a\to b\) 被均匀分成 \(M_e=20\) 个小段，在每段中点查询最近网格标签。设 \(\Delta\ell=\|b-a\|/M_e\)，实际代价为
-
-\[
-c(a,b)=\sum_{m=0}^{M_e-1}\Delta\ell\,
-\rho\!\left(L\left(a+\frac{m+1/2}{M_e}(b-a)\right)\right),
-\quad
-\rho(1)=1,\quad \rho(0)=k_{lift},
-\]
-
-其中默认 \(k_{lift}=5\)。累计节点代价是父节点累计代价加边代价。
-
-## 4.3 Parent selection, rewiring, and goal
-
-新节点先以 nearest 为父，再遍历固定半径邻居，选择使
-
-\[
-J_{root}(i)+c(i,new)
-\]
-
-最小者。插入后，如果经新节点到邻居成本更小，则更新该邻居的 parent 和 cost。新节点距 goal 不超过 `goal_radius=0.2` 时，额外计算连接 goal 的边；更低成本的 goal 路径通过 parent 指针回溯并反转。
-
-**Design / Intended formulation.** 名称和结构意图是带区域代价的 RRT*。
-
-**Current implementation.** 与经典 RRT* 的重要差异是固定重连半径、固定迭代数 `2000`，并且 rewire 后不递归更新该节点后代的累计 cost。因此不能仅依据名称声称当前实现具有标准 RRT* 的渐近最优保证。
-
-粗路径输出每行 `(x,y)`。`save_waypoints_segmented` 对每个路径节点查询最近网格标签并输出 `(x,y,label)`；它不写显式 segment ID。后续 reader 把连续相同标签视为区段。
-
-# 5. Trajectory Parameterization
-
-## 5.1 Chebyshev basis
-
-令归一化路径参数 \(s\in[0,1]\)，代码映射
-
-\[
-\xi=2s-1\in[-1,1].
-\]
-
-任一标量轨迹写为
-
-\[
-q(s)=\sum_{k=0}^{K-1}c_kT_k(2s-1),
-\]
-
-其中 \(T_0=1,T_1=\xi,T_{k}=2\xi T_{k-1}-T_{k-2}\)。利用 \(T_k'(\xi)=kU_{k-1}(\xi)\)，源码的导数关系是
-
-\[
-\frac{dq}{ds}=2\sum_kc_kT_k'(\xi),
-\qquad
-\frac{d^2q}{ds^2}=4\sum_kc_kT_k''(\xi).
-\]
-
-端点 \(\xi=\pm1\) 使用解析极限，避免含 \(1-\xi^2\) 的表达式除零。
-
-优化 coefficients 而不是逐 waypoint，意味着轨迹天然处于低维全局函数空间，任一系数同时影响多个采样点；平滑性可由系数或采样差分控制。但这也会使局部约束相互耦合，并增加初值拟合敏感性。当前 `s` 是无时间量纲的路径参数，不是秒；导数也不是物理速度/加速度，除非另行给出时间参数化。
-
-## 5.2 Piecewise wheel height in lift mode
-
-lift 模式把 \([0,1]\) 均分成 \(N_z\) 段。对全局 \(s\)，
-
-\[
-j=\min(\lfloor sN_z\rfloor,N_z-1),\qquad
-u=\operatorname{clip}(sN_z-j,0,1),
-\]
-
-并用第 \(j\) 段系数计算 \(z_w(s)=\sum_kc_{wz,jk}T_k(2u-1)\)。相邻段只加 C0 近似连续约束，没有 C1/C2 连续约束。
-
-# 6. General Trajectory Optimization Problem
-
-`trajopt_cpp` 实现标准形式
-
-\[
-\min_x J(x)=\sum_a J_a(x),
-\quad\text{s.t.}\quad
-g_L\le g(x)\le g_U,\qquad x_L\le x\le x_U.
-\]
-
-当前所有原始变量边界都设为近似无界 `[-1e20,1e20]`，实际限制主要来自 `g`。Ipopt callback 对应关系为：
-
-- `eval_f`：累加所有启用目标的标量值；
-- `eval_grad_f`：先清零，再累加各目标解析梯度；
-- `eval_g`：按注册顺序拼接硬约束值；
-- `eval_jac_g`：第一次返回稀疏行列结构，随后返回对应 Jacobian 值；
-- `eval_h`：不提供 Hessian，入口选择 `hessian_approximation=limited-memory`。
-
-# 7. Decision Variables
-
-| 优化器 | 当前规模 | 实际变量顺序 |
-|---|---:|---|
-| `trajopt_cpp` | `K=5`, `Ns=25`；`10K+6Ns=200` | `cbx,cby,cbz,cpsi,clx,cly,clz,crx,cry,crz`，每块 K；随后 `fLx,fLy,fLz,fRx,fRy,fRz`，每块 Ns。 |
-| `seg_trajopt_cpp` | `K=5`, `Ns=15`；`8K=40` | `cbx,cby,cbz,cpsi,clx,cly,crx,cry`。`zl=f(xl,yl)`、`zr=f(xr,yr)`，不占变量。 |
-| `lift_leg_trajopt_cpp` | `K=8`, `Ns=21`；`8K+2KNz` | `cbx,cby,cbz,cpsi,clx,cly,clz[0:Nz*K],crx,cry,crz[0:Nz*K]`。没有显式接触力。 |
-
-这里 `cb*` 表示 base 系数，`cl*`/`cr*` 表示左右轮系数。通用版本的 \(f_w(s_i)=[f_{wx,i},f_{wy,i},f_{wz,i}]\) 是每个采样点独立变量。
-
-# 8. Objective Functions
-
-记 \(d_{bw}^2=\|p_b-p_w\|^2\)、\(d_{lr}^2=\|p_l-p_r\|^2\)、间隙 \(c_w=z_w-f(x_w,y_w)\)、\([a]_+=\max(0,a)\)。下表的“权重”是传入 objective 后的实际乘数。
-
-## 8.1 `trajopt_cpp`
-
-当前 `main.cpp` 注册并启用了该目录下全部 13 个 objective：
-
-| 目标 | Implemented form、输入和作用 | 当前权重 |
-|---|---|---:|
-| Smoothing | \(\sum_{q\in10条轨迹}\sum_i(q_{i+2}-2q_{i+1}+q_i)^2\)。惩罚采样值二阶差分；不作用于力。 | `1/Ns = 0.04` |
-| Regularization | \(\sum_{10条轨迹}\|c_q\|_2^2\)。抑制系数幅值；不正则化力。 | `1.0` |
-| WheelBase nominal | \(\sum_i[(d_{bl,i}^2-0.8^2)^2+(d_{br,i}^2-0.8^2)^2]\)。趋向名义轮-基座距离。 | `1/Ns = 0.04` |
-| Wheels nominal | \(\sum_i(d_{lr,i}^2-0.5^2)^2\)。趋向名义轮距。 | `1/Ns = 0.04` |
-| WheelTerrainDistance | \(\sum_i(c_{l,i}^2+c_{r,i}^2)\)。同时惩罚离地和穿透。 | `20/Ns = 0.8` |
-| Airborne penalty | \(\sum_i([c_{l,i}-0.05]_+^2+[c_{r,i}-0.05]_+^2)\)。减少超过 5 cm 的离地。 | `1000/Ns = 40` |
-| Path length | 基座三维弧长 \(\int_0^1\|p_b'(s)\|ds\)，用均匀采样梯形法近似。 | `10` |
-| Forward progress | 令 \(d\) 为归一化起点到终点方向，\(r_i=(p_{b,i+1}^{xy}-p_{b,i}^{xy})\cdot d\)，惩罚 \(\sum_i P_\epsilon(-r_i)^2\)，其中 \(P_\epsilon(a)=\tfrac12(a+\sqrt{a^2+10^{-6}})\)。减少回退。 | `300/Ns = 12` |
-| Yaw/path alignment | 相邻基座点产生归一化二维切线 \(t_i\)，使用中点 yaw \(\bar\psi_i\)，惩罚 \(\sum_i[1-t_i\cdot(\cos\bar\psi_i,\sin\bar\psi_i)]^2\)。 | 默认 `50/Ns = 2` |
-| Contact stiffness | \(\sum_{w,i}[f_{n,w,i}-500[c_{penetration,w,i}]_+]^2\)，其中 penetration \(=f(x_w,y_w)-z_w\)，\(f_n=f\cdot\hat n\)。软拟合弹簧接触。 | `100/Ns = 4` |
-| Force balance | \(\sum_i\|f_{l,i}+f_{r,i}+[0,0,-mg]^T\|^2\)，当前 `m=1 kg`,`g=9.81`。准静态合力软平衡。 | `200/Ns = 8` |
-| Torque balance | \(\sum_i\|(p_l-p_b)\times f_l+(p_r-p_b)\times f_r\|^2\)。关于 base 点的合矩软平衡。 | `200/Ns = 8` |
-| Friction cone | 对每轮惩罚 \([\|f_t\|^2-\mu^2f_n^2]_+^2+[-f_n]_+^2\)，\(f_t=f-f_n\hat n\)，`mu=0.6`。 | `500/Ns = 20` |
-
-所有项的 `enabled_` 在构造时为 true，入口没有关闭任何一项。源码没有“已实现但默认未启用”的通用 objective 文件。
-
-## 8.2 Segment objectives
-
-| 优化器 | 目标 | Implemented form | 当前权重 |
-|---|---|---|---:|
-| seg | InitialGuessProximity | \(\|x-x_{ref}\|_2^2\)，使细化结果不偏离 waypoint 拟合。 | `0.01` |
-| seg | BaseHeightStability | \(\sum_i[z_b-f(x_b,y_b)-0.8]^2\)。 | `2/15` |
-| seg | YawPathAlignment | 与通用版相同。 | `10/15` |
-| lift | InitialGuessProximity | \(\|x-x_{ref}\|_2^2\)。 | `0.02` |
-| lift | BaseHeightStability | \(\sum_i[z_b-f(x_b,y_b)-0.8]^2\)。 | `2/21` |
-| lift | YawPathAlignment | 与通用版相同。 | `8/21` |
-| lift | SwingWheelLift | \(\sum_i[(c_l-c_l^{ref})^2+(c_r-c_r^{ref})^2]\)，摆动参考为 `0.24*sin^2(pi*s)`，支撑参考为 `0.005`。 | `6/21` |
-
-**Current implementation.** `SwingWheelLiftObjective` 接收一个全段布尔量 `swing_left`，不是逐采样 contact mask。当左右轮都在初始化中出现摆动窗口时，该布尔量保持左轮为摆动轮，因此该目标的参考与多窗口交替 contact mask 并不完全相同。
-
-# 9. Constraints
-
-## 9.1 Shared geometric form
-
-| 约束 | Current implemented form、上下界与物理含义 |
+| 使用场景 | 入口与实际行为 |
 |---|---|
-| Boundary | 通用版有 20 个严格等式：base 起终 `x,y,z=f(x,y)+0.8,yaw`；双轮起终平面位置由 \(u_{lat}=(-\sin\psi,\cos\psi)\) 和名义轮距构造，轮高等于目标轮位置处地形。seg 用相同几何残差但允许 base `xy/z/yaw` 容差 `1e-3`、wheel xy 容差 `0.05`。lift 再增加 wheel z 地形残差容差 `0.02` 及端点 z 范围 `[-2,3]`。 |
-| Trajectory bounds | 所有采样处 base、左右轮的 `x` 在 `[xmin,xmax]`、`y` 在 `[ymin,ymax]`；不直接限制中间 z/yaw。 |
-| Wheel-base distance | 每个采样、每轮约束 \(d_{bw,min}^2\le\|p_b-p_w\|^2\le d_{bw,max}^2\)。通用参数 `[0.4,1.2] m`；seg/lift `[0.2,1.2] m`。 |
-| Wheel distance | \(d_{lr,min}^2\le\|p_l-p_r\|^2\le d_{lr,max}^2\)。通用 `[0.1,0.8] m`；seg/lift `[sqrt(0.1),1.0] m`。 |
-| Anti-crossing | 仅通用版：\(((p_l^{xy}-p_b^{xy})-(p_r^{xy}-p_b^{xy}))\cdot u_{lat}\ge0\)，保持左右顺序。 |
-| Coefficient norm | seg/lift：源码计算 \(g=\|x\|_2^2/n_{var}\le C^2\)，`C=10000`。名称虽为 L2 norm，实际约束的是系数 RMS 不超过 C。 |
+| 从点云得到几何路径 | [plan_route.py](../3d_ability/scripts/plan_route.py) 接收 `--cloud` 或内置场景。默认允许原地转向，尝试平滑滚动段，输出 `five_point_v1`。 |
+| 单个 M20 场景仿真 | [plan_m20.py](../3d_ability/scripts/plan_m20.py) 使用内置场景，可传匹配该场景的 `--route`。自行规划时允许转向、关闭粗路径平滑。`--adaptive-wheel-bounds` 控制是否按地图收紧轮位调整范围。 |
+| 本文的实验主线 | [probe_terrain.py](../3d_ability/scripts/probe_terrain.py) 固定航向，关闭粗路径平滑，启用自适应轮位范围和纯滚动高度重投影。第七轮组合版另外开启第 7 节的五个选项。 |
+| 横移绕行和缩轴距对照 | [map_plan.plan](../3d_ability/src/m20/map_plan.py) 在第五轮比较平地滚动曲线库与格点候选，按参考时长选择。第七轮只复用其中的 `plan_screen`。 |
+| 连续滚动可达性研究 | [viability.py](../3d_ability/src/m20/viability.py) 对给定航向和轮位区间反推可达集，见[第六轮说明](rolling_viability.md)。尚未接入下图的格点搜索。 |
 
-seg 的 wheel z 由地形高度计算；lift 的距离约束使用显式分段 wheel z。
+仓库还保留双轮 RBF 高度场、CUDA 摩擦分区、RRT*、Chebyshev 与 Ipopt 的独立实现。相关运行方法见[分区工程](../terrain_friction_segment/README.md)、[滚动段](../seg_trajopt_cpp/README.md)和[抬腿段](../lift_leg_trajopt_cpp/README.md)。M20 入口直接消费点云及其有界面片地图，不依赖旧版分区文件。
 
-## 9.2 Terrain/contact constraints
+```mermaid
+flowchart TD
+    P["世界系点云、窗口中心、起终位姿"] --> M["有界面片、连接、障碍回波和体素场"]
+    M --> A["Atlas 预计算支撑、轮位及机身净空"]
+    A --> G["加权 A* 搜索四轮支撑节点"]
+    G --> C{"逐条判断路径边的类型"}
+    C -->|跨越| L["局部 A* 选择抬轮次序和摆动跨度"]
+    C -->|连续滚动| V["加密采样、检查接触与共同机身高度"]
+    L --> V
+    L -->|无三轮支撑序列| X["禁用失败的有向边"]
+    V -->|几何检查失败| X
+    X -->|尚有预算| G
+    V -->|几何引导有效| B["定时五点 B 样条和 M20 逆解"]
+    B --> S["地图筛选并选定参考"]
+    S --> K["加载场景碰撞体，逐帧审计"]
+    K -->|通过| T["自由基座力矩跟踪与验收"]
+```
 
-| 约束 | Current implemented form、上下界与状态 |
+图中回退发生在几何规划内部。样条求解、地图筛选、仿真审计或跟踪失败时，第七轮记录失败阶段并结束该例。仿真碰撞结果不会反馈给上层换一条路线。
+
+### 1.1 状态、坐标系和接触标记
+
+长度用 m，角度用 rad，时间用 s，力用 N，力矩用 N·m。点云和轨迹使用同一个世界坐标系，Z 向上。机身局部 X 向前，Y 向左。轮序为左前、右前、左后、右后，索引依次为 0、1、2、3。几何文件写 `FL, FR, RL, RR`，M20 模型的后轮名为 `hl, hr`，顺序相同。
+
+| 数据 | 含义 |
 |---|---|
-| WheelAirborne | 通用版硬约束 \(-0.05\le z_w-f(x_w,y_w)\le0.15\) m。允许 5 cm 穿透和 15 cm 离地。 |
-| NormalForceUpperBound | 通用版硬约束 \(f_w\cdot\hat n_w\le m(g+a_{max})=10.81\) N；没有法向力下界。 |
-| RollableRegion | seg 在分区文件成功加载时启用。对 base 和两轮的双线性插值标签 \(S(x,y)\)，约束 `threshold-S <= buffer`，即 \(S\ge threshold-buffer\)。当前二者均为 `0.1`，实际为 \(S\ge0\)，对 `[0,1]` 标签不排除 lift 区。 |
-| Terrain penetration | lift：\(f(x_w,y_w)-z_w\le0.01\) m，无下界，故抬高不受该约束限制。 |
-| Penetration-based force | lift 定义近似力 \(F_w=5000P_\epsilon(f-z_w)\)，\(P_\epsilon(d)=\tfrac12(d+\sqrt{d^2+10^{-6}})\)。contact mask 为 1 时 `5 <= F <= 700 N`；为 0 时 `F <= 8 N` 且无有效下界。它是硬约束在“估算力”上的应用，但该力不是决策变量。 |
-| Piecewise z continuity | lift 且 `Nz>1` 时：相邻段端点差 \(|z_{w,j}(1)-z_{w,j+1}(0)|\le0.005\) m；仅 C0。 |
+| `start, goal` | 世界系 $(x,y,\psi)$。当前格点搜索不以完整关节状态、速度或实际接触力为初值。 |
+| `nodes[k]` | 上层状态。含机身 `xyyaw`、四轮 `patch`、`layer`、`wheel_z` 及邻域有效节点数 `joint_count`。 |
+| `samples[k].body` | 几何引导的 $(x,y,z,\psi)$。进入样条后扩展为 $(x,y,z,\phi,\theta,\psi)$，后三项为滚转、俯仰、偏航。 |
+| `feet[k,i]` | 第 $i$ 轮的轮心 XY 和轮底 Z，摆动时 Z 为离地轮底高度。倾斜圆柱的真实接触位置另算。 |
+| `available[k,i]` | 该水平位置按地面投影是否有可用支撑，含轮障检查。 |
+| `contact[k,i]` | 计划接触掩码。1 表示要求支撑，0 表示摆动。摆动轮下方即使有可用地面，也可以继续离地。 |
+| `mode` | 对应整条边。`1 = rollable`，`0 = lift`。跨越边包含四轮着地的移重阶段，不能用 `mode` 推断具体哪一轮离地。 |
+| `measured / normal_load` | MuJoCo 实际几何接触与法向载荷。几何接触、计划支撑和实际承载是三个独立观测量。 |
 
-# 10. Contact and Force Model
+## 2. 从点云构建有界地形
 
-## 10.1 `trajopt_cpp`
+入口为 [PiecewiseQuadricMap.build](../3d_ability/src/quadric_map/map_builder.py)，参数见 [MapConfig](../3d_ability/src/quadric_map/config.py)。输入为已对齐的 $N\times 3$ 点云或含额外列的数组，取前三列。上游定位和点云配准由调用方提供。
 
-| 机制 | 类型 | 实际含义 |
+### 2.1 分割与拟合
+
+1. 过滤非有限值，按中心裁剪默认 $3\times3$ m 窗口，Z 范围相对中心为 $[-0.65,1.45]$ m。用 2 cm 体素质心降采样，保留原始点与质心的对应关系。
+2. 用邻域 PCA 估计法向与表面变化率。默认半径 12 cm，最多 16 个邻居。区域生长的基础半径为 10 cm，法向夹角阈值 14°，点对沿双方各自法向的距离不超过 2.2 cm。候选区域至少 18 个点。稀疏点云会按近邻间距扩大部分尺度。
+3. 在各区域局部切平面坐标 $(u,v,w)$ 内先拟合平面。若均方根误差超过 6.5 mm 或绝对残差 P95 超过 13 mm，再尝试带正则项的二次曲面。均方根误差至少改善 1.8 mm 才采用二次项。随后检查法向一致性，按需分裂、吸收附近回波并合并相容区域。
+4. 利用射线证据或离线几何判断面片朝向，区分支撑面、墙、下表面和方向不确定面。默认支撑面要求满足 38° 朝向条件、有效域最大宽度至少 6 cm、置信度至少 0.65。规划查询还会按局部法向再次筛选。
+
+[拟合模型](../3d_ability/src/quadric_map/fitting.py)和[世界系隐式表示](../3d_ability/src/quadric_map/types.py)满足
+
+$$
+w=a_0+a_1u+a_2v+a_3u^2+a_4uv+a_5v^2,\qquad
+F(p)=p^\top A p+2b^\top p+c=0,\qquad
+n(p)=\frac{2(Ap+b)}{\|2(Ap+b)\|}.
+$$
+
+[有效域](../3d_ability/src/quadric_map/domain.py)由切平面上的观测掩码、轮廓、孔洞和带符号边界距离描述，基础分辨率为 3.5 cm。查询给定 XY 时，沿 Z 解每个候选面的方程，再判断交点是否落在有效域内。相同 XY 可以对应多个高度。栅格化和闭运算可能填平窄缺测带，因此域内有解仍可能缺少直接回波。
+
+### 2.2 面片、支撑层与过渡位置
+
+[拓扑构建](../3d_ability/src/quadric_map/topology.py)在面片边界及符合尺寸要求的孔洞边界采样，结合间距、高差、朝向和中间支撑判断连接关系。
+
+| 关系 | 地图记录 | 规划器如何使用 |
 |---|---|---|
-| wheel clearance bounds | hard constraint | 把轮-地高度差限制在 `[-0.05,0.15] m`。 |
-| normal-force upper bound | hard constraint | 只限制 \(f_n\) 上界，没有硬性 \(f_n\ge0\)。 |
-| contact stiffness | soft objective | 使 \(f_n\) 接近 \(K[f-z]_+\)，`K=500 N/m`；`[.]_+` 实际是非光滑分支，不是平滑函数。 |
-| force balance | soft objective | 准静态合力残差平方。没有惯性项 \(ma\)。 |
-| torque balance | soft objective | 关于 base 位置的接触合矩残差平方。 |
-| friction cone | soft objective | 惩罚锥外力与拉力；不保证最终严格满足。 |
+| `CONTINUOUS` | 相邻曲面可连续衔接 | 将相连面片归入同一个 `layer_id`，允许跨面片滚动。 |
+| `STEP` | 不同高度的踏面边界 | 记录局部过渡位置，换层轮需要匹配附近的连接。 |
+| `GAP` | 相向边界之间存在缺口 | 提供跨越候选，仍要检查跨度、落点和支撑次序。 |
+| `OVERHEAD` | 一块表面位于另一块上方 | 用于净空与障碍判断，不提供轮间转移。 |
 
-因此该模型是“离散接触力 + 准静态软平衡 + 弹簧接触软拟合”，不是完整刚体动力学或互补接触问题。
+一个 `patch` 是一块拟合面，一个 `layer` 可以包含多块连续面。`portal` 记录具体的源点、目标点、高差、水平间隙、额外凸起高度和两端净空。地图枚举范围宽于机器人通行限制。例如地图允许生成高差至 40 cm 的台阶候选，规划器默认只保留高差不超过 17 cm 且间隙不超过 21 cm 的台阶或沟壑连接。
 
-## 10.2 `lift_leg_trajopt_cpp`
+[占据和距离场](../3d_ability/src/quadric_map/occupancy.py)使用 4 cm 体素。墙、悬挑、部分上层面和未被地面合理解释的回波进入障碍点集。轮障查询使用障碍点 KD 树，机身检查使用膨胀占据体素和欧氏有符号距离场（ESDF）。有传感器视点时可融合射线自由空间证据。第七轮使用离线点云，`strict=False`。严格模式要求射线验证的支撑面、至少 0.85 的置信度及更严格的自由空间证据。
 
-lift 版没有 \(f_x,f_y,f_z\)。它以穿透 \(d=f-z_w\) 和刚度 `5000 N/m` 计算标量估算力，再依 contact mask 施加区间。摩擦只在**初值构造**中使用 `|grad f| <= 0.55`：支撑 waypoint 若不满足，则在半径 `0.25 m`、`7 x 7` 候选网格内选择坡度最小点。该摩擦条件没有作为 lift NLP 的持续约束。
+## 3. 如何得到一个四轮支撑节点
 
-# 11. Rollable Segment Optimization
+[Atlas](../3d_ability/src/quadric_map/stance.py)为一帧地图缓存可用层、连接、轮位和机身高度查询。默认从局部坐标原点 Z 最低的合格面片所在层开始，也可指定 `seed_layer`。沿允许的过渡连接扩展出本次可查询的支撑层集合。地图重新构建后应重建规划器，旧实例会拒绝过期地图。
 
-输入为 `rbf.json`、`waypoints_segmented.txt`，以及可选成功加载的 `terrain_segmentation_data.txt`。`WaypointReader` 只返回第一段 label `1` 连续路径。
+### 3.1 由机身生成四个标称轮位
 
-waypoint 参数按索引均匀取 \(s_i=i/(N-1)\)，不是按弧长。入口根据路径差分计算 yaw，以名义轮距 `0.5 m` 沿 \((-\sin\psi,\cos\psi)\) 放置左右轮；base 高度为 `terrain+0.8`，轮高由 terrain 隐式决定。8 组初值系数通过 QR/回代拟合 waypoint 值。
+令 $q=(x,y,\psi)$，$R_z(\psi)$ 表示水平旋转。各轮水平目标为
 
-NLP 优化 40 个系数，启用 Boundary、TrajectoryBounds、CoefficientNorm、WheelBaseDistance、WheelsDistance；分区加载成功时再启用 RollableRegion。目标为 InitialGuessProximity、BaseHeightStability 和 YawPathAlignment。输出为带 `s,base,yaw,left,right` 的 initial/final trajectory；wheel z 在提取时重新由 RBF 计算。
+$$
+p_i^{xy}=(x,y)^\top + R_z^{2D}(\psi)d_i,\qquad
+d_i=(\pm0.3141,\ \pm0.226576)^\top.
+$$
 
-**Design / Intended formulation.** rollable 段应留在 label `1` 区域。
+前轮的 X 偏移为正，左轮的 Y 偏移为正。此处确定的是轮位模板。机身高度、腿关节角与轮子自转角在后面求解。
 
-**Current implementation.** 默认 rollable 约束化简为插值标签 \(S\ge0\)，因此不会从数学上排除 label `0`。
+`Atlas.contacts` 对每个轮位做竖直求交。交点须在合格面片域内，并满足
 
-# 12. Lift-Leg Segment Optimization
+$$
+n_z\geq \frac{1}{\sqrt{1+\mu^2}},\qquad m_i\geq 0.025\ \mathrm{m}.
+$$
 
-入口优先读取第一段 label `0`，若不存在则回退到第一段 label `1`。原始路径按线性插值加密到 `max(12*Nraw,25)` 点，并使用均匀索引参数。
+规划参数 $\mu=0.5$，对应局部坡度约 26.6°。它与第七轮 MuJoCo 接触摩擦系数 1.0 分别设置。$m_i$ 为边界裕度。默认用 1.5 cm 网格合并连续层的支撑掩码，取单面与同层裕度的较大值，同时要求当前面片本身包含该点。多个合格交点并存时取较低者，等高时优先较大裕度。因此地图能表达多层，格点状态仍只保留每轮的一组交点。
 
-高度段数由
+`wheel_ok` 用半径 9 cm 的球近似轮子，球心在轮底上方 9 cm。要求球在窗口内，且轮心距最近障碍回波至少为轮半径加 2 cm 净空。
 
-\[
-N_z=\max\left(1,\left\lceil\frac{\max(0,h_{end}-h_{start})}{0.20}\right\rceil\right)
-\]
+### 3.2 四轮与机身如何联合筛选
 
-确定，而不是从完整高度曲线聚类。每个上升 cycle 在路径进度附近生成两个错开的摆动窗口，左右轮交替；窗口参考高度在线性台阶高度上叠加无接触裕量 `0.03 m` 和 lift profile。局部 peak 为 `max(0.24, step_height+0.06)`。支撑点轮高初始化为 `terrain+0.005 m`，摆动点至少为 `terrain+0.03 m`。接触点还会执行前述摩擦安全平面位置投影。
+`body_options` 同时考虑四条腿。令 $z_i$ 为轮底高度，$\rho_i$ 为当前轮位与该机身标称轮位的水平距离。简化可达半径 $L=0.54$ m，机身半高 $h_b=0.07$ m。支撑轮贡献的机身高度区间为
 
-初值经 QR 拟合：base/yaw/wheel xy 用全局 K=8 系数，wheel z 分段拟合。NLP 使用第 8、9 节所列四个目标和七类约束；没有 rollable-region 约束，也没有显式接触力或力/矩平衡。
+$$
+I_i=\left[z_i+0.22,\ z_i+\min\left(0.52,\sqrt{L^2-\rho_i^2}+h_b\right)\right].
+$$
 
-与 rollable 优化器的根本区别是：rollable 版令 \(z_w=f(x_w,y_w)\)，而 lift 版把 \(z_w\) 作为分段轨迹变量，通过摆动参考、穿透上界、估算力区间和 C0 连接控制接触模式。
+若 $\rho_i>L$ 则拒绝。摆动轮仍须够得着，区间下界改为 $z_i+r+h_b$，上界只保留腿长项。至少三轮计划支撑时，再计算
 
-# 13. Complete Planning Pipeline
+$$
+\mathcal H(q)=\mathcal H_{\rm free}(q)\cap\bigcap_{i=1}^{4} I_i.
+$$
 
-算法链可写为
+$\mathcal H_{\rm free}$ 来自沿机身纵轴采样的膨胀体素查询，按体素层高离散，默认间隔 4 cm。四个轮位分别合格但没有共同高度时，整个节点仍然无效。粗层用竖直机身包络和简化腿长做快速排除，真实 M20 关节限位在轨迹层检查。
 
-\[
-\{c_i,w_i,\sigma\}
-\xrightarrow{RBF}
-(f,\nabla f,\hat n)
-\xrightarrow{\|\nabla f\|\le\mu}
-L(x,y)
-\xrightarrow{RRT^*\;region\;cost}
-\{p_i,L_i\}
-\xrightarrow{run\;extraction}
-\mathcal P_{roll},\mathcal P_{lift}
-\xrightarrow{NLP}
-q_b,q_l,q_r[,f_l,f_r].
-\]
+上层节点要求四轮同时有支撑且 $\mathcal H$ 非空。`joint_count` 是同航向下周围 $3\times3$ 个平移位置中满足上述条件的数量，包含自身。这个量估计附近还能怎样平移机身，不能解释为四腿可自由选择的落点组合数。
 
-其中 `[contact force]` 只属于独立通用 `trajopt_cpp`；当前 segment pipeline 的 roll 版没有力变量，lift 版只有穿透力近似。当前代码没有把通用 `trajopt_cpp` 自动接在 segment pipeline 末端。
+## 4. 上层加权 A* 如何选择滚动与跨越
 
-# 14. Algorithm Pseudocode
+[Planner](../3d_ability/src/quadric_map/route.py)在 XY 上使用 5 cm 格点，航向离散为 8 个方向，间隔 45°。默认允许前进、后退和原地转一档。起终点先做四轮联合检查，再通过短滚动边连接到附近格点。接入半径为 1.5 倍网格间距，航向差最多半档。
 
-## Algorithm 1: Terrain friction segmentation
+第七轮设置 `allow_pivot=False`，连起终点接入边也禁止改变航向。实验起终点沿 X 排列，偏航均为零。该设置适合隔离地形因素，不能用于评价任意绕行能力。
 
-```text
-Input: centers c_i, weights w_i, fixed sigma=0.14, mu
-Clamp mu to [0.1, 1.0]
-Create 512x512 grid over center bounding box plus 0.3 m margin
-nz_min <- 1 / sqrt(1 + mu^2)
-parallel for each grid point (x,y) on CUDA:
-    fx, fy <- sum Gaussian RBF analytic gradients
-    n <- normalize([-fx, -fy, 1])
-    label <- 1 if n.z >= nz_min else 0
-Recompute f(x,y) on CPU for output
-Write heights and labels
-```
+### 4.1 看两个节点之间能否连接
 
-## Algorithm 2: Region-aware RRT*
+对同一航向的前后两个方向，依次向外检查候选终点。可抬轮时最大搜索跨度为 36 cm，轴向最多 7 格，斜向最多 5 格。每个方向保留先找到的合格连接，未枚举所有可能跨度。
 
-```text
-Input: label grid, start, goal, parameters
-Initialize tree with start; RNG seed <- 0
-for iter = 1..2000:
-    sample goal with probability 0.1, else uniform point in bounds
-    nearest <- bucket nearest, with global fallback
-    new <- steer(nearest, sample, 0.15)
-    reject new only if outside rectangular bounds
-    near <- tree nodes within radius 0.5
-    parent <- argmin_i cost_root[i] + region_edge_cost(i,new)
-    insert new
-    for i in near:
-        if cost_root[new] + region_edge_cost(new,i) < cost_root[i]:
-            parent[i] <- new; update cost_root[i]
-            # current code does not propagate update to descendants
-    if distance(new,goal) <= 0.2:
-        evaluate direct goal edge and retain lower-cost goal path
-Backtrack parent pointers from retained goal
-Assign nearest-grid label to every returned path node
-```
+| 连接类型 | 条件与动作 |
+|---|---|
+| 相邻滚动 | 各轮支撑层均不变，且最大轮底高差不超过 $0.025+\mu\lVert\Delta p_b^{xy}\rVert$。不触发摆动，后续仍需检查中间采样。 |
+| 跨层 | 保持航向，端点各轮高差至多 17 cm，未换层轮的高差至多 2.5 cm。每个换层轮的源、目标面片之间必须有连接，连接中点距该轮水平线段至多 18 cm。所有换层轮组成待摆动集合。 |
+| 同层跨障 | 端点各轮仍在原层，中间有轮道受阻。检查受阻轮道的起落支撑、已知地面高差和障碍回波。默认只处理一个受阻轮，组合版允许同轴两个轮受阻。 |
 
-## Algorithm 3: Segment trajectory optimization
+同层跨障在轮迹周围半径 $r+0.02$ m 的范围内找实测障碍。凸起相对较高端点的高度必须大于零且不超过 17 cm。多个轮道取最大凸起高度作为边的 `crest`。缺地面回波本身无法触发该动作，遮挡选项的条件见第 7 节。
+
+这里有两种容易混淆的情况。换了 `patch` 但仍在同一 `layer` 时，可以继续滚动。反过来，即使起终点的 `patch` 和 `layer` 都没变，途中出现横槛也可能需要抬轮。当前同层长边走的是障碍回波检查，因此单个面片内的孔洞即使被建图识别，也可能没有可用的跨越动作。
+
+### 4.2 路线的代价
+
+记 $d$ 为机身水平位移，$\Delta\psi$ 为折返到最短角的航向变化，$S$ 为该边待摆动轮集合，$m_j$ 为目标节点最小支撑域边界裕度，$N_j$ 为它周围的有效格点数。源码采用等效长度代价
+
+$$
+\begin{aligned}
+C(i,j)={}&d+0.32|\Delta\psi|+0.25|S|\\
+&+0.1d\left(\frac{[0.10-m_j]_+}{0.10}+1-\frac{N_j}{9}\right)+C_{\rm policy},\\
+h(j)={}&\|p_j^{xy}-p_g^{xy}\|+0.32|\operatorname{wrap}(\psi_j-\psi_g)|,\\
+f(j)={}&g(j)+1.2h(j).
+\end{aligned}
+$$
+
+其中 $[x]_+=\max(x,0)$。每多抬一次轮，相当于增加 25 cm 的行进代价。离边缘过近或附近合格姿态较少，也会增加代价。只有显式传入冻结的成功率估计器时，才增加 $C_{\rm policy}=0.25(1-p)$，并提前求取相关抬轮顺序。当前实验该项为零，未使用 RL 控制器。
+
+权重 1.2 会使搜索更偏向目标。路径代价没有直接包含相邻动作的关节差、接触冲击、精确能耗或动力学可达性。由于邻接生成、启发权重和预算都有限，不能由搜索结果推断全局最优路线或理论最少抬轮次数。
+
+### 4.3 先出路线，再验证跨越边
 
 ```text
-Input: RBF, labeled waypoints, requested mode
-Read first contiguous waypoint run matching mode
-Parameterize points uniformly by waypoint index
-Construct base/yaw/left/right geometric reference
-if mode == roll:
-    set wheel z implicitly to terrain height
-    fit 8 global Chebyshev coefficient blocks
-    add roll constraints/objectives
-else if mode == lift:
-    densify path; estimate Nz from positive net height gain
-    build alternating swing windows and contact masks
-    project stance references toward locally low-slope points
-    construct stance/swing wheel-z references
-    fit global xy/base/yaw and piecewise wheel-z coefficients
-    add lift constraints/objectives
-Call Ipopt through TNLP callbacks
-Extract sampled initial and final trajectories
+检查起点和终点，连接到附近的合格四轮格点
+禁用边集合 ← 空集
+在剩余预算内重复
+    搜索一条由滚动边和跨越边组成的路线
+    对路线上的跨越边求接触序列，复用已有缓存
+    生成整条五点几何引导，复查采样与机身高度连续性
+    若通过，返回 GEOMETRIC_CANDIDATE
+    若某条边失败，禁用该有向边，重新搜索
 ```
 
-## Algorithm 4: Intended end-to-end planning pipeline
+默认首轮加最多 12 次重试，共享 12,000 个上层节点展开预算。局部接触序列只在需要时求解。该机制减少了对无关跨越边的检查，也有局限。一次几何复核失败可能直接禁用整条边，算法不会在同一条边上穷举其他落点或所有替代时序。
+
+## 5. 局部 A* 如何落实一次跨越
+
+[ContactSearch](../3d_ability/src/quadric_map/contact_search.py)接收一个已确定起点、终点和待摆动集合 $S$ 的跨越边。将机身从源到目标分成 $K$ 个格点间隔，各站点由两端线性插值得到。这里的站点是空间进度，时间在下一层分配。
+
+### 5.1 起落位置和支撑轮
+
+令 $\bar p_i(s)$ 表示机身位于站点 $s$ 时，第 $i$ 个标称轮位投影到地图后的坐标。搜索状态为
+
+$$
+X=(s,D,w,s_{\rm lift},s_{\rm land},\chi).
+$$
+
+- $s$ 是当前站点，$D$ 用位掩码记录已经完成跨越的轮子。
+- $w=-1$ 表示四轮支撑，其他值表示唯一的摆动轮。
+- $s_{\rm lift},s_{\rm land}$ 是本次摆动开始和结束的机身站点。若两者相同，$\chi$ 区分原地摆动的起侧和落侧。
+
+| 轮子当前状态 | 世界系位置如何确定 |
+|---|---|
+| 本条边不需要抬起的轮子 | 跟随机身站点取 $\bar p_i(s)$，允许接地滚动。 |
+| 待跨越但还没抬起 | 暂时锚定在源端 $\bar p_i(0)$。 |
+| 已经完成跨越 | 暂时锚定在目标端 $\bar p_i(K)$。 |
+| 正在摆动 | 水平位置从源端插值至目标端，摆动中段轮底高度按下式给定。 |
+
+$$
+z_i^{\rm top}=\max(\bar z_i(0),\bar z_i(K))+h_{\rm crest}+0.055.
+$$
+
+$h_{\rm crest}$ 是高于较高端点的额外凸起。若目标踏面已升高 13 cm 且两端之间没有更高障碍，摆动轮底相对低端的引导高度为 18.5 cm。上下抬落过程在加密采样时补齐。
+
+**机身的起落站点和轮子的起落坐标是两件事。** 即使第二个轮子晚几格才抬起，它也会先留在源端锚点，随后跨到目标端。其余支撑轮可能滚动。局部搜索没有固定某两条腿作为永久支撑，也没有在踏面内为每个轮子任意重选 XY。
+
+### 5.2 如何决定先抬谁
+
+从 $(s=0,D=\varnothing,w=-1)$ 出发，在四轮支撑状态下逐个尝试尚未完成的轮子，并分配其摆动所占的格数。若剩余站点间隔少于待摆动轮数，允许机身原地完成一次摆动。最后一个轮子用完剩余间隔。摆动一旦开始，搜索沿已选跨度前进，落地后才能选下一轮。
+
+设 $R$ 为剩余待跨越轮数，$\ell$ 为此次分配的格数，$\bar z$ 为起脚前四轮的平均高度。每次起脚增加代价
+
+$$
+C_{\rm lift}=0.25+0.05\left|\ell-\frac{K-s}{R}\right|
+              +|\bar z_w(K)-\bar z|.
+$$
+
+第二项鼓励机身进度分配均匀，第三项偏好使目标轮高接近当前平均支撑高度的动作。局部启发式通过忽略障碍和可达检查的简化问题递归计算剩余代价。局部搜索用于选次序和跨度，其完整代价没有再加回上层路线评分。
+
+### 5.3 三轮支撑与机身移重
+
+抬起第 $w$ 轮后，取其他三轮水平位置形成支撑三角形 $T$。计算机身水平中心 $b$ 到三条边的最小有符号内距，三角形内为正。沿 $b$ 到三角形中心 $c_T$ 的线段构造 17 个候选
+
+$$
+b_j=b+\frac{j}{16}(c_T-b),\qquad j=0,\ldots,16.
+$$
+
+先排除最小内距小于 15 mm 的候选，优先选第一个内距达到 22.5 mm 的位置，否则取最后一个满足 15 mm 的位置。随后验证支撑轮可用性、摆动轮净空和共同机身高度。这里的 $b$ 只近似质心。该步骤只沿一条线选移重位置，并非对整个三角形做二维优化。
+
+成功离开跨越边时，$s=K$、$D=S$ 且四轮重新着地。比如前两轮跨越的一种接触序列是
 
 ```text
-[MANUAL] Run terrain_friction_segment on RBF JSON
-[MANUAL] Run rrt_star_region on generated segmentation data
-[MISSING ORCHESTRATOR] Split/iterate all contiguous labeled path segments
-for every segment in route:
-    [MANUAL, first matching segment only today]
-    run seg_trajopt_cpp for label 1 or lift_leg_trajopt_cpp for label 0
-[NOT IMPLEMENTED] Check adjacent-segment state/derivative/contact continuity
-[NOT IMPLEMENTED] Stitch all segment trajectories into one route
-[NOT IMPLEMENTED] Time-parameterize and export to a robot controller
+轮序           FL FR RL RR
+移重前          1  1  1  1
+左前轮摆动      0  1  1  1
+落地并换重心    1  1  1  1
+右前轮摆动      1  0  1  1
+结束            1  1  1  1
 ```
 
-# 15. Assumptions
+### 5.4 从格点到整段几何参考
 
-- 地形是单值 2.5D 图面 \(z=f(x,y)\)；悬垂、多层表面和垂直壁面不能唯一表示。
-- centers、weights 一一对应，坐标和高度按代码参数使用；JSON 未提供单位 schema，单位来源为 **UNKNOWN**，但常量和文档按米解释。
-- 分区假设竖直重力支撑与局部库仑摩擦锥比较可用 \(\|\nabla f\|\le\mu\) 表示；没有轮滑速度或动力学判定。
-- 通用力模型采用准静态软平衡；没有 base 线/角加速度惯性项。
-- 每轮在采样点有一个局部地形法向和一个等效接触点；接触刚度是线性法向弹簧近似。
-- 机构以 base 点、左右轮点和 yaw 表示；roll/lift 的轮宽、轮半径、关节运动学和完整刚体姿态未显式建模。
-- `s` 是路径参数，采样间隔不是固定物理时间。
+[trajectory.refine](../3d_ability/src/quadric_map/trajectory.py)将滚动段、移重、抬升、越障、下降和恢复四轮支撑拼成同一条路径。第七轮滚动段用线性引导，跨越小段用 $3u^2-2u^3$ 过渡。独立几何入口允许滚动段用自然三次样条，复查不通过时先退回线性引导。
 
-# 16. Numerical Considerations
+几何采样目标间距为 2 cm。检查每轮相邻水平位移是否超过 3.2 cm，连续接地轮是否跳层或超出高差阈值，摆动轮是否碰障，以及三轮支撑和机身高度是否有效。轮心到简化髋位置之间还用直线采样检查腿部障碍。它无法完整覆盖弯曲膝部。
 
-- **Coefficient scaling.** C++ NLP 没有实现变量 scaling callback；不同单位的轨迹系数和牛顿力变量直接共存。Python `core/variable.py` 支持 scaling，但不作用于 C++。
-- **Chebyshev conditioning.** 使用 Chebyshev 基比高阶幂基通常更稳定；当前 K 较小（5 或 8）。初始化以 QR/回代拟合，但 waypoint 的 `s` 按索引均匀，不按弧长。
-- **Normalization.** RBF 法向有 `1e-8` 防护；yaw tangent 使用 `sqrt(dx^2+dy^2+1e-6)`；RRT 坐标到网格含小 epsilon。
-- **RBF exponential.** 离中心很远时指数可下溢到 0；源码没有截断指数或邻域加速，每次评估遍历全部中心。
-- **Ipopt.** 使用 MUMPS、adaptive barrier 和 limited-memory Hessian。目标权重跨度很大，且没有统一量纲归一化。
-- **Jacobians.** 大部分约束/目标提供手写梯度/Jacobian。`NormalForceUpperBoundConstraint` 明确把法向对轮位置的导数置 0；`FrictionConeObjective` 也把该位置依赖置 0；`ContactStiffnessObjective` 的位置梯度只写 wheel-z 穿透项，未包含地形 xy 和法向变化。
-- **Known derivative mismatch.** `WheelAirbornePenaltyObjective::eval_f` 使用 `clearance-threshold`，但 `eval_grad_f` 使用未减 threshold 的 clearance，二者在 `0 < clearance < 0.05` 等区间不一致。
-- **Positive-part functions.** 通用 contact/friction/airborne 中名为 `smoothPos` 的函数实际是分段 `max(0,x)`；lift force 使用真正的 \(P_\epsilon\)。
-- **Contact stiffness.** 较大刚度把很小的 penetration 放大为大力，并与 `MAX_PENETRATION`、力上下界共同造成敏感尺度。
-- **Initial guess sensitivity.** 低维全局系数、非凸地形约束、离散 contact mask 和大权重罚项使 Ipopt 强依赖 waypoint 拟合。`finalize_solution` 会保存最终 iterate；输出文件存在不等同于求解成功，必须检查 solver status。
+对各帧可用机身高度集合 $\mathcal H_k$，先前向传播可达高度格。若上一帧可达格为 $R_{k-1}$，则
 
-# 17. Current Limitations
+$$
+R_0=\mathcal H_0,\qquad
+R_k=\mathcal H_k\cap\{j:\exists i\in R_{k-1},\ |i-j|\leq 1\}.
+$$
 
-1. 没有统一端到端 orchestrator、全 segment 遍历、段间连续性约束或 stitching。
-2. roll 默认区域硬约束实际不排除 label `0`。
-3. lift 的 \(N_z\) 只由正向净高度差决定；下降段或起终等高但中间有台阶时不会据完整地形自动增加高度段。
-4. lift 的摆动目标使用单个全段 `swing_left`，而接触力区间使用逐采样交替 mask，两者不完全同构。
-5. lift 摩擦安全性只用于初值 waypoint 投影，不是 NLP 约束。
-6. 通用接触/平衡/摩擦主要是 soft penalty；不保证严格力学可行。
-7. 通用 normal-force 硬约束没有非负下界，且若干力相关解析导数省略地形法向的位置导数。
-8. airborne 目标值与解析梯度存在 threshold 使用不一致。
-9. RRT* 没有障碍碰撞检查，label `0` 仅增加代价；rewire 不传播后代 cost。
-10. `sigma`、起终点、机构参数、权重和大量数值阈值写在入口源码中，没有统一配置来源。
-11. 轨迹没有时间参数化、速度/加速度物理界、执行控制或在线重规划接口。
-12. 通用 `trajopt_cpp` 与 roll/lift pipeline 是并行实现，不是自动组合的一套完整动力学规划器。
+此处集合用格索引表示。出现空集就拒绝相关边。随后回溯接近“支撑轮平均高度加 40 cm”的连通分支，在该分支内收紧上下界、平滑并裁剪高度。这个检查排除了相邻帧之间无法衔接的高度分支，尚未施加真实关节速度和加速度限制。
 
-# 18. Symbol Table
+**5 cm、2 cm 与 2 ms 分别描述搜索格距、几何引导采样尺度和本次仿真时间步长。** 5 cm 格点之间可以有完整的三轮支撑相位，一次摆动也可以跨多个格点。
 
-| Symbol | Meaning | Unit | Source / current parameter |
-|---|---|---|---|
-| \((x,y,z)\) | 世界坐标位置 | m（代码使用语境；JSON schema 未声明） | RBF/trajectory code |
-| \(c_i\) | 第 i 个 RBF 平面中心 | m | `cur_rbf_grid` |
-| \(w_i\) | 第 i 个 RBF 高度权重 | 与 z 相同 | `rbf_weight` |
-| \(\sigma\) | Gaussian bandwidth | m | C++ `JSONReader`: `0.14` |
-| \(f,f_x,f_y\) | 地形高度及平面梯度 | m；梯度 m/m | `RBFTerrain` |
-| \(\hat n\) | 向上单位地形法向 | 1 | `RBFTerrain::normal` |
-| \(\mu\) | 摩擦系数 | 1 | segmentation default `0.3`; full force objective `0.6`; lift init `0.55` |
-| \(L\) | 区域标签 | 1 | `0=lift`, `1=rollable` |
-| \(k_{lift}\) | RRT lift 区长度倍率 | 1 | `5.0` |
-| \(s\) | 全局归一化路径参数 | 1 | `[0,1]` |
-| \(u\) | lift 分段局部参数 | 1 | `[0,1]` |
-| \(T_k,U_k\) | 第一/第二类 Chebyshev 多项式 | 1 | `ChebyshevBasis` |
-| \(K\) | 每条轨迹系数数目 | 1 | full/seg `5`; lift `8` |
-| \(N_s\) | NLP 采样数 | 1 | full `25`; seg `15`; lift `21` |
-| \(N_z\) | lift wheel-z 分段数 | 1 | positive net rise / `0.20` |
-| \(p_b,p_l,p_r\) | base、左轮、右轮位置 | m | trajectory variables |
-| \(\psi\) | base yaw | rad | `cpsi` |
-| \(d_{bw},d_{lr}\) | base-wheel、wheel-wheel 距离 | m | geometry constraints |
-| \(c_w=z_w-f(x_w,y_w)\) | wheel terrain clearance | m | terrain objectives/constraints |
-| \(f_l,f_r\) | 通用优化器接触力 | N | six discrete force blocks |
-| \(f_n,f_t\) | 法向和切向接触力 | N | force objectives |
-| \(m,g\) | 质量、重力加速度 | kg, m/s² | full main: `1.0`, `9.81` |
-| \(K_c\) | 接触刚度 | N/m | full `500`; lift approximation `5000` |
-| \([a]_+\) | positive part `max(0,a)` | follows a | full penalties |
-| \(P_\epsilon(a)\) | smooth positive approximation | follows a | lift force, `epsilon=1e-6` |
+## 6. 五点三次 B 样条与 M20 运动学
+
+[样条优化](../3d_ability/src/m20/spline.py)使用同一条时间轴描述机身和四个轮端。改变一个轮位会改变对应腿的逆解、全身质心和支撑多边形。改变机身姿态则会同时影响四条腿。五条轨迹由同一个目标函数联合求解。
+
+### 6.1 先确定时间和接触相位
+
+相邻几何样本之间的初始时长取机身平移、偏航、四轮中最大三维位移对应时长的最大值
+
+$$
+\Delta t_k=\max\left(10^{-4},
+  \frac{\|\Delta p_b\|}{v_b},
+  \frac{|\Delta\psi|}{0.5},
+  \max_i\frac{\|\Delta p_i\|}{0.42}\right).
+$$
+
+段首四轮接触时 $v_b=0.45$ m/s，三轮接触时为 0.24 m/s。偏航标度为 0.5 rad/s。起轮前和落轮后分别给四轮支撑构型增加 0.32 s 停留。时间分配取自引导路径，求解器不再优化相位时长。
+
+以 0.10 s 间隔构造均匀三次 B 样条控制点。每行含机身 6 维位姿和 4 个轮端的 12 维坐标，另存 4 维离地标记。控制点由定时引导重采样得到，最终曲线一般不会逐点穿过控制点。
+
+$$
+Y(t)=\sum_k B_{k,3}(t)P_k,\qquad
+c_i(t)=\mathbf 1\left[\sum_k B_{k,3}(t)A_{ki}\leq 10^{-9}\right].
+$$
+
+$A_{ki}$ 为离地标记。按基函数的影响区间确定接触，避免轮子已经抬起而仍要求接地。控制多边形上的支撑检查还会把摆动标记向前后各扩一格。相邻两次摆动必须经过四轮支撑，若出现两轮同时离地则报错。
+
+### 6.2 实际优化的变量
+
+每个控制点只有 8 个优化增量。机身俯仰用 0.30 m 力臂换算为长度，四轮位移沿该控制点的航向施加。
+
+$$
+x_k=(\delta x_b,\delta y_b,\delta z_b,0.30\delta\theta,
+     \delta s_{FL},\delta s_{FR},\delta s_{RL},\delta s_{RR}).
+$$
+
+| 变量 | 默认箱约束 |
+|---|---|
+| 机身 XYZ | 依次为 ±9.5、±10、±6.5 cm |
+| 机身俯仰 | ±0.20 rad |
+| 各轮纵向偏移 | 每轮最多 ±4 mm，可由局部地图进一步收紧 |
+| 首尾各三个控制点 | 所有增量固定为零 |
+
+滚转初值为零，偏航来自引导。滚转、偏航、每轮横向位置、轮底 Z 和离地标记在该优化中固定。第 7 节的纯滚动高度修正与跨越选高在此后进行。
+
+有 `atlas` 时，沿每轮前后方向以 0.5 mm 步长探测，保留从零偏移连续可达的范围。接地附近的控制点要求有支撑且高度误差不超过 1 mm。碰到边界时再内缩 1 mm。求解后按模型步长复查支撑和轮障，定位受影响的四个三次基函数控制点，先把相关轮位边界缩至原范围的 25%，仍失败则冻结对应偏移并重解。最终是否通过由后续审计决定。
+
+### 6.3 目标函数和求解
+
+记 $u_k$ 为机身 XYZ、缩放俯仰及四轮沿航向投影的参考向量。以当前迭代点 $\bar x_k$ 线性化余量残差 $r_k$，雅可比为 $J_k$。代码最小化
+
+$$
+\frac12\sum_k \left(
+ x_k^\top W x_k
+ +12\|\Delta^2(u+x)_k\|^2
+ +180\|[r_k(\bar x_k)+J_k(x_k-\bar x_k)]_+\|^2
+\right),
+\qquad W=\operatorname{diag}(1,1,1,1,3,3,3,3).
+$$
+
+二阶差分只取存在相邻三个控制点的位置。三项依次惩罚偏离引导、控制多边形弯折和余量不足。正部运算按分量执行。残差包括以下四类。
+
+| 软目标 | 计算方式 |
+|---|---|
+| 质心支撑裕度 | 用模型质量和连杆位置估算整机质心，投影到轮位 XY 构成的三角形或四边形，目标内距至少 60 mm。 |
+| 腿长余量 | 逆解可达余量目标至少 22 mm。 |
+| 关节余量 | 12 个腿关节距最近限位目标至少 0.10 rad，残差乘 0.10 m。 |
+| 髋外展角 | 绝对值目标不超过 0.23 rad，超出部分乘 0.10 m。 |
+
+例如，60 mm 是推动优化器移重的软目标。最终验收使用物理轮缘处的支撑多边形和 10 mm 硬门限。两个量的支撑点和用途不同。
+
+每轮用步长 $10^{-5}$ 的中心差分计算八个方向的残差雅可比，带箱约束的 L-BFGS-B 最多迭代 150 次。外层最多重新线性化 3 次，最大增量变化小于 0.3 mm 等效长度时提前结束。实现允许内层达到迭代上限，保留 `converged` 标志。因此必须独立检查最终轨迹。
+
+### 6.4 从轮底参考得到关节参考
+
+[M20 模型](../3d_ability/src/m20/model.py)从 MJCF 读取髋位置、侧向偏置、大小腿长、轮子尺寸、质量及关节限位。每条腿有髋外展、髋俯仰、膝和轮轴四个关节。自由基座加 16 个关节，对应 23 维位置、22 维速度和 16 个电机输入。
+
+设圆柱轮半径为 $r$、半宽为 $b$，世界系轮轴单位向量为 $a$。轮心相对竖直最低轮缘的高度为
+
+$$
+h_z=r\sqrt{1-a_z^2}+b|a_z|.
+$$
+
+轮轴取决于髋外展角，逆解用 6 轮固定迭代更新轮心高度及髋外展。再在腿部矢状平面内求解两连杆逆运动学。若等效距离为 $d$，大小腿长为 $l_1,l_2$，则
+
+$$
+q_{\rm knee}=\sigma_i\arccos\left(
+ \operatorname{clip}\left(\frac{d^2-l_1^2-l_2^2}{2l_1l_2},-1,1\right)\right),
+\qquad \sigma=(+1,+1,-1,-1).
+$$
+
+余弦截断保护数值计算，可达性通过独立的腿长余量及正运动学误差判断。轮子自转角用相邻轮心水平位移在中间航向上的累计投影 $s_i$ 近似，并补偿俯仰链的旋转
+
+$$
+q_{{\rm wheel},i}=\theta-q_{{\rm hipy},i}-q_{{\rm knee},i}-s_i/r_i.
+$$
+
+`positions` 对整段累计位移，未按接触掩码分开积分。该近似没有严格强制轮缘纯滚动。`timed_reference` 在首尾各增加 0.4 s 静置，用 MuJoCo 的位置差分处理四元数和关节速度，再对速度求时间梯度得到加速度参考。
+
+## 7. 第七轮组合版增加了什么
+
+[实验入口](../3d_ability/scripts/probe_terrain.py)将下面的选项显式传入规划和参考生成。直接创建 `Planner(mapping)` 或只运行 `plan_m20.py` 不会自动启用这些改动。
+
+| 选项 | 对应阶段 | 适用范围 |
+|---|---|---|
+| `--paired` | 同层跨障边 | 增加左前与右前、左后与右后两种受阻组合。仍逐个抬轮，跨层换轮走原逻辑。 |
+| `--occluded` | 同层跨障边 | 允许摆动途中有缺测格，但要求起落点有支撑，不进入其他已知层。每个缺测轮位周围 11 cm 内须有轮迹范围内、高于较高端点超过 2.5 cm 的实测障碍回波。 |
+| `--posture` | 含跨越的参考 | 固定轮迹和相位，在样条解上尝试机身升高，检查连杆与障碍回波。 |
+| `--plane` | 全程四轮滚动 | 仅在可用集合恰含一块平面时，按该面法向校正轮缘。 |
+| `--smooth-ms 4` | 全程滚动且未采用平面修正 | 在高度重投影后做标准差 4 ms 的限幅平滑。 |
+
+### 7.1 纯滚动高度与轮缘修正
+
+第七轮基线也会对全程四轮支撑的轨迹重新查询地图高度。若支撑丢失、换层或出现超阈值跳变就拒绝。对包含摆动的整条路径，这种全程重投影不生效。
+
+[单平面修正](../3d_ability/src/m20/plane_contact.py)令 $n$ 为世界系向上的平面单位法向。有限圆柱从轮心到支撑平面的法向距离为
+
+$$
+d_n=r\sqrt{1-(a^\top n)^2}+b|a^\top n|.
+$$
+
+固定轮心 XY，根据 IK 得到实际轮轴和朝向平面的轮缘点，按轮缘相对平面的法向误差除以 $n_z$ 修正轮底 Z，最多 8 轮。支撑筛选也改查该轮缘位置。若轮轴与法向平行，当前近似拒绝端面接触。另一项 `--rim-force` 仅在额外消融中改变力分配雅可比的作用点，组合版未启用。
+
+[高度平滑](../3d_ability/src/m20/simulation.py)沿时间轴对重投影后的 Z 做高斯滤波，每个采样的修正限于 ±0.95 mm，固定两端，之后重新计算关节参考、速度及加速度。它能缓和小接缝引起的变化，无法修复错误支撑或大高度跳变。
+
+### 7.2 已知四轮路径时如何选机身高度
+
+[连杆检查](../3d_ability/src/m20/link_clearance.py)依次试探 $0,+2,+4,+6$ cm。对机身 Z 控制点添加带约 1 s 升降过渡的偏移，过渡函数为 $10u^3-15u^4+6u^5$，保持首尾姿态。每个候选重算逆解，先过地图筛选，再以约 50 Hz 及接触切换两侧采样，用正运动学得到髋、膝碰撞体位姿。
+
+将附近障碍回波变换至盒体或圆柱局部坐标，计算有符号距离。第一个满足原筛选且连杆距回波至少 5 mm 的高度被选中。`leg_clearance_capped_m` 上限为 0.005，读到 0.005 只能说明达到预留值。若四个高度都失败，结束于 `posture`。
+
+这里对整条轨迹试探一个高度增量，无法分别为低梁和横槛规划一段降低、一段升高。回波稀疏、障碍内部无观测或两帧之间的碰撞也可能被漏掉，后续仍需对独立场景几何做密集检查。
+
+## 8. 从参考轨迹到仿真通过
+
+### 8.1 三次检查分别回答什么
+
+| 阶段 | 使用的信息 | 通过意味着什么 |
+|---|---|---|
+| [地图筛选](../3d_ability/src/m20/map_plan.py) | 观测地图和 M20 模型，约 50 Hz，额外保留切换前后帧及末帧 | 参考满足采样点的支撑、轮障、腿长、关节、轮缘支撑裕度和机身 ESDF 净空。通过后写 `selection.json`，锁定本次参考。 |
+| [参考审计](../3d_ability/src/m20/simulation.py) | 加载场景碰撞体，以模型时间步长逐帧设置参考构型，做正运动学及碰撞检测 | 检查计划姿态本身，含实际轮缘、全身质心、摆动轮误触、非轮碰撞和状态一致性。只有无拒绝标志的参考进入跟踪。 |
+| [闭环跟踪](../3d_ability/src/m20/simulation.py) | MuJoCo 自由基座动力学、全状态反馈、接触和电机限幅 | 只在起点设置状态，施加 16 路力矩，逐步积分。运行至终点后还要通过指标验收。 |
+
+地图筛选沿旋转后的机身纵轴布置覆盖球，要求 ESDF 距离不小于 $\sqrt{h_y^2+h_z^2+(\Delta_{\rm voxel}/2)^2}$ 加 2 cm 净空。该近似可能在低梁处过于保守。第七轮合成场景用独立的箱体、斜平面或分离地板。PCD 场景的碰撞高度场和地图来自同一批点，存在共同误差。
+
+### 8.2 力矩跟踪
+
+在每个仿真步，令 $e_q$ 为从当前广义位置到参考位置的切空间误差，$\omega=42$ rad/s。用临界阻尼形式计算期望加速度和所需广义力
+
+$$
+a^*=\ddot q_r+2\omega(\dot q_r-\dot q)+\omega^2 e_q,\qquad
+f^*=M(q)a^*+f_{\rm bias}.
+$$
+
+按计划接触轮堆叠接触点平移雅可比 $J=[J_b\ J_a]$，其中 $J_b$ 对应自由基座 6 维速度。默认用轮心竖直下移一个半径的位置。正则化接触力分配和电机力矩为
+
+$$
+\lambda=J_b(J_b^\top J_b+10^{-6}I_6)^{-1} f^*_{1:6},\qquad
+\tau=f^*_{7:22}-J_a^\top\lambda.
+$$
+
+电机力矩按模型的 `actuator_ctrlrange` 截断。$\lambda$ 是控制器的估计，实际法向载荷来自 MuJoCo 接触力。当前求解未显式加入法向力非负、摩擦锥和无侧滑约束，也不会依据提前触地在线重排接触时序。
+
+### 8.3 拒绝与中止门限
+
+以下取自 [safety.py](../3d_ability/src/m20/safety.py) 和 [simulation.py](../3d_ability/src/m20/simulation.py)，用于仿真实验筛选。第七轮步长为 2 ms，离散检查不提供采样间的连续可行性证明。
+
+| 指标 | 规则 |
+|---|---|
+| 地图支撑与轮障 | 要求支撑的位置必须有合格面，竖直误差至多 1 mm，全部轮子通过障碍检查。 |
+| 参考运动学 | 轮心 FK 误差至多 $10^{-5}$ m，可达余量非负，腿关节余量至少 0.02 rad，轮缘支撑多边形内距至少 10 mm。 |
+| 参考碰撞 | 普通场景最大穿透至多 1 mm，PCD 高度场为 15 mm。非轮碰撞或计划摆动轮触地任一采样出现都会拒绝。 |
+| 执行立即中止 | 非预期碰撞、穿透超过 5 mm、关节越界或机身位置误差超过 50 mm。非有限状态和积分异常另行报错。 |
+| 持续异常 | 法向力大于 1 N 的轮子少于三个，或者存在力矩截断，任一种连续达到 50 ms 即中止。 |
+| 完成后验收 | 须完整执行。机身和轮心最大误差均至多 50 mm，关节余量至少 0.02 rad，禁止任何电机饱和采样，并复核穿透、意外接触和承载丢失。 |
+
+`completed` 只说明执行完毕，`passed` 才包含全部验收条件。`lateral_travel_m` 逐轮累计带载时接触点的绝对侧向速度积分，多接触点按法向载荷加权。侧滑、姿态误差和接触一致率有记录，尚无单独的通过阈值。
+
+## 9. 用两个横槛读懂规划结果
+
+### 9.1 高 10 cm 的通长横槛
+
+起点 $(-0.85,0,0)$、终点 $(0.85,0,0)$，横槛沿 X 厚 4 cm，中心在 $x=0$。组合版搜索得到两条跨越边，`edge=8` 的顺序为 `[0,1]`，`edge=15` 为 `[2,3]`。所以 `transfers=2` 对应 `lifts=4`。总参考时长 12.6 s，包含首尾静置。
+
+| 轮子 | 起脚前最后支撑时刻 | 恢复支撑时刻 | 轮底起点 X → 落点 X | 轮底最高 Z |
+|---|---:|---:|---:|---:|
+| 左前 FL | 1.70 s | 3.40 s | −13.23 → 16.30 cm | 15.5 cm |
+| 右前 FR | 4.00 s | 5.70 s | −13.61 → 16.04 cm | 15.5 cm |
+| 左后 RL | 6.90 s | 8.60 s | −16.05 → 13.61 cm | 15.5 cm |
+| 右后 RR | 9.20 s | 10.90 s | −16.31 → 13.23 cm | 15.5 cm |
+
+表中时刻来自 `trajectory.npz` 的计划 `contact`。要检查实际接地或承载何时发生，应分别读取 `measured` 与 `normal_load`。例如几何引导 `samples[46]` 中左前轮位于 $(-0.0359,0.226576,0.155)$ m，`contact=[0,1,1,1]`。左前轮悬在障碍上方，另三轮接地。几何样本编号没有固定时间间隔，不能直接乘 2 ms 换算为跟踪时刻。
+
+### 9.2 高 13 cm 时，为什么还要调机身
+
+同样的规划规则给出 18.5 cm 的摆动轮底高度。只启用逐轮跨越时，轮子本身能通过，左前和右后膝部却与横槛相交。固定轮迹和时序，原姿态最大穿透 16.83 mm，机身抬高 2 cm 后仍穿透 4.78 mm。组合版在地图阶段选中 +4 cm，随后通过审计和跟踪，最大轮心误差 19.71 mm。额外离线试验中 +6 cm 也通过，+8 cm 则因腿长或关节余量不足被拒。+8 cm 不属于自动选择的候选集合。
+
+这个例子展示了三类判断的区别。面片提供落点，接触序列保持支撑，机身姿态决定实际连杆能否通过。三者中任一层失败都可能让整条路线失效。
+
+## 10. 复现、输出和排查
+
+从仓库根目录运行。几何入口需要 NumPy 和 SciPy，M20 仿真还需要 MuJoCo 及其 MJCF 引用的网格文件。下面使用同级目录中的模型，可按实际模型位置设置 `M20_MJCF`。每次输出到新目录。
+
+```bash
+export PYTHONDONTWRITEBYTECODE=1
+export PYTHONPATH=3d_ability/src:3d_ability/scripts
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+export M20_MJCF=../M20_rl_training/deep_robotics_model/M20/mjcf/M20.xml
+out=$(mktemp -d)
+
+python 3d_ability/scripts/plan_route.py --scene flat_3m \
+  --start -0.7 0 0 --goal 0.7 0 0 --linear --output "$out/flat.json"
+
+python 3d_ability/scripts/probe_terrain.py --model "$M20_MJCF" \
+  --groups bar --jobs 4 --paired --plane --smooth-ms 4 --posture --occluded \
+  --save-trajectories --output "$out/bar"
+```
+
+`--groups bar` 包含四个高度的双凸块和四个高度的通长横槛。更换为自己的点云时，可在几何入口用 `--cloud FILE --center X Y Z` 替换 `--scene flat_3m`，同时给出该世界系下的起终点。要对新点云做物理验收，还需要场景匹配的碰撞模型，不能直接沿用其他场景的箱体。
+
+### 10.1 第七轮输出
+
+| 文件 | 检查内容 |
+|---|---|
+| `protocol.json`、`results.json` | 整批请求、开关、门限与逐例结果。以 `stage` 判断最远执行阶段。 |
+| `案例/report.json` | 每例的阶段、错误、选择过程、参考审计与跟踪指标。提前拒绝时后续字段缺失，不能把未测量值记作零。 |
+| `案例/selection.json` | 地图筛选通过时的选择记录，写入时尚未加载该例场景碰撞体。 |
+| `案例/guide.json` | 指定 `--save-trajectories` 且通过地图筛选时保存。`nodes` 看全支撑端点，`transfers` 看跨越顺序，`contact_nodes` 看局部状态，`samples` 看加密几何路径。 |
+| `案例/trajectory.npz` | 指定保存且跟踪返回结果时写入。`time, pose, feet, contact, reference` 是完整参考，`q, dq, motors, measured, normal_load, lateral` 为仿真记录。中止时按 `time[:len(q)]` 对齐实际数据。 |
+
+读取上表的起落位置可用以下脚本。每对时刻取同一摆动段两侧的支撑采样，允许一轮在一条路径上多次摆动。
+
+```bash
+python - "$out/bar/bar_10/trajectory.npz" <<'PY'
+import sys
+import numpy as np
+
+with np.load(sys.argv[1], allow_pickle=False) as data:
+    time, feet = data["time"], data["feet"]
+    for i, wheel in enumerate(("FL", "FR", "RL", "RR")):
+        changes = np.flatnonzero(np.diff(data["contact"][:, i]))
+        for last_ground, last_air in changes.reshape(-1, 2):
+            ends = [last_ground, last_air + 1]
+            print(wheel, "t [s]", time[ends], "x [cm]", feet[ends, i, 0] * 100)
+PY
+```
+
+### 10.2 从失败阶段定位问题
+
+| `stage` | 优先核对 |
+|---|---|
+| `mapping / search` | 点云裁剪、初始支撑层、边界裕度、起终点有效性、跨层连接和受阻轮道。搜索预算内无路不能证明地形不可通行。 |
+| `spline / posture` | 接触相位是否重叠、IK 余量、局部偏移范围，以及 `posture_trials` 中每个高度的拒绝原因。 |
+| `map_screen` | 区分支撑高度、轮障、关节余量、轮缘支撑和机身净空。 |
+| `reference` | 先看 `flags`，再分开看最大穿透、非轮碰撞、摆动轮触地及支撑缺失。 |
+| `aborted / tracking_rejected` | 对照 `stop_reason`、`tracking_flags`、轮心误差、饱和和连续承载不足时长。前者提前中止，后者跑完但未通过。 |
+
+`plan_route.py` 的 `planning_ms` 主要计已建好格点后的查询，建图和预计算另报。`probe_terrain.py` 的 `planning_ms` 从建图完成后开始，包含规划器初始化、几何搜索、样条、选高及地图筛选，不含后续仿真。两者不能直接比较。
+
+## 11. 当前算法能说明什么
+
+第七轮主实验通过数从 13/53 提升到 28/53。8 个凸块与横槛案例和 8 个正向坡面案例均通过。完整对照、额外请求及消融见[地形实验报告](terrain_stress.md)，逐例检查见[本地看板说明](../3d_ability/web/experiments/README.md)。
+
+- **支撑证据仍有歧义。** 4、6、7 cm 的真沟被补成连续支撑，机器人选择滚动后触发穿透保护。相同点云也可能来自缺测平地。需要更多视角或其他观测来区分两者。
+- **几何搜索仍受标称构型限制。** 某个轮子只需横移几厘米就能站稳的情况，上层可能直接拒绝，现有纵向微调也无法补救。多个独立落足候选、跨相位姿态可达性和失败后换步序尚未统一求解。
+- **对接触误差仍然敏感。** 加噪楼梯 0/9，PCD 中线 1/6，额外偏移路线 0/6。需要分开分析触地时序、曲面接缝和仿真碰撞几何。
+- **通过现有门限仍可能侧滑。** 16° 横坡的单轮最大累计带载侧滑约 61 mm。该结果来自固定航向、静止出发和指定摩擦条件下的仿真，不能据此推断实机成功率。

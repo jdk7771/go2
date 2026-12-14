@@ -35,7 +35,9 @@ class Planner:
     """Reuse for multiple requests on one immutable map frame."""
 
     def __init__(self, mapping, limits=Limits(), *, success_probability=None,
-                 allow_pivot=True, **options):
+                 allow_pivot=True, paired_obstacles=False, occluded_swing=False, **options):
+        self.occluded_swing = occluded_swing
+        self.paired_obstacles = paired_obstacles
         self.allow_pivot = allow_pivot
         # Optional frozen policy success estimator. It cannot add edges or waive checks.
         self.success_probability = success_probability
@@ -128,22 +130,34 @@ class Planner:
         return Edge(i, j, tuple(order), float(crest))
 
     def _step_over(self, i, j, interior):
-        """Bridge a single blocked wheel track on a mapped continuous floor."""
+        """Bridge observed protrusions. A pair requires two sequential single swings."""
         a = self.atlas
         if a.roll_only or not a.obstacles.n or not interior:
             return None
-        # Require surface evidence throughout. A missing patch cannot trigger lift.
-        if np.any(self.layer[interior] != self.layer[i]):
+        # Never change to another observed layer on an obstacle bridge.
+        mismatch = self.layer[interior] != self.layer[i]
+        if mismatch.any() and (not self.occluded_swing or
+                               np.any(mismatch & (self.layer[interior] >= 0))):
             return None
         masks = self.wheel_masks.reshape(-1, 4)[interior]
         blocked = np.flatnonzero(~masks.all(axis=0))
-        if len(blocked) != 1:
+        if len(blocked) != 1 and not (self.paired_obstacles and
+                                      tuple(blocked) in ((0, 1), (2, 3))):
             return None
-        w = int(blocked[0])
         trace = [i, *interior, j]
-        xy = footprint(self.q[trace], a.wheels)[:, w]
-        height = self.z[trace, w]
-        if np.ptp(height) > self.lim.roll_dz:
+        tracks = footprint(self.q[trace], a.wheels)
+        wheels = tuple(map(int, blocked))
+        crests = [self._track_crest(trace, tracks[:, w], w) for w in wheels]
+        if any(h is None for h in crests):
+            return None
+        return Edge(i, j, wheels, max(crests))
+
+    def _track_crest(self, trace, xy, w):
+        """Require positive obstacle evidence along each affected wheel trace."""
+        a = self.atlas
+        seen = self.layer[trace, w] >= 0
+        height = self.z[trace, w][seen]
+        if not seen[0] or not seen[-1] or np.ptp(height) > self.lim.roll_dz:
             return None
         # Bound protrusions under the swept wheel by actual obstacle returns.
         mid = np.r_[xy.mean(axis=0), height.max()]
@@ -158,7 +172,17 @@ class Planner:
         crest = np.max(points[distance <= radius, 2], initial=-np.inf)-max(height[0], height[-1])
         if not 0 < crest <= self.lim.step:
             return None
-        return Edge(i, j, (w,), float(crest))
+        if not seen.all():
+            # Every absent interior sample must be occluded by a measured high
+            # return in this wheel's swept tube. Missing data alone never suffices.
+            raised = points[(distance <= radius) & (points[:, 2] > max(height[0], height[-1])
+                                                     + self.lim.roll_dz)]
+            if not len(raised):
+                return None
+            delta = xy[~seen, None, :] - raised[None, :, :2]
+            if np.any(np.min(np.linalg.norm(delta, axis=2), axis=1) > radius):
+                return None
+        return float(crest)
 
     def _neighbors(self, node):
         if node in self.cache:

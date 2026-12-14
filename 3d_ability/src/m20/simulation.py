@@ -4,7 +4,9 @@ from dataclasses import dataclass
 
 import mujoco as mj
 import numpy as np
+from scipy.ndimage import gaussian_filter1d
 
+from .plane_contact import cylinder_offset, fit_plane, plane_rim, support_normal
 from .spline import support_inset
 from .safety import (LIMITS, Monitor, assess_tracking, joint_margin,
                      reference_flags, validate_reference)
@@ -21,7 +23,19 @@ class Reference:
     ddq: np.ndarray
 
 
-def timed_reference(robot, plan, hold=.4, *, rolling_atlas=None):
+def smooth_rolling_z(z, dt, sigma_s):
+    """Smooth height seams within the existing 1 mm support band, preserving endpoints."""
+    if not np.isfinite(sigma_s) or sigma_s <= 0 or sigma_s > .05:
+        raise ValueError("rolling smoothing sigma must be in (0, 0.05] s")
+    filtered = gaussian_filter1d(z, sigma_s/dt, axis=0, mode="nearest")
+    correction = np.clip(filtered-z, -.00095, .00095)
+    correction[[0, -1]] = 0.
+    return z + correction
+
+
+def timed_reference(robot, plan, hold=.4, *, rolling_atlas=None, plane_contact=False,
+                    smoothing_s=0.):
+    """Sample a reference, with optional bounded smoothing on continuous rolls."""
     m = robot.model
     dt = m.opt.timestep
     time = np.arange(round((plan.duration+2*hold)/dt)+1)*dt
@@ -36,6 +50,17 @@ def timed_reference(robot, plan, hold=.4, *, rolling_atlas=None):
             raise ValueError("rolling height jump")
         feet = feet.copy()
         feet[..., 2] = hits.z
+        if smoothing_s and plane_contact:
+            raise ValueError("choose a single rolling correction")
+        if smoothing_s:
+            feet[..., 2] = smooth_rolling_z(hits.z, dt, smoothing_s)
+        if plane_contact:
+            normal = support_normal(rolling_atlas)
+            if normal is None:
+                raise ValueError("expected one planar patch")
+            feet = fit_plane(robot, pose, feet, normal)
+    elif plane_contact or smoothing_s:
+        raise ValueError("rolling corrections require a rolling atlas and four-wheel stance")
     q = robot.positions(pose, feet)[0]
     dq = np.zeros((len(q), m.nv))
     for i in range(1, len(q)-1):
@@ -63,7 +88,7 @@ def _contacts(robot, data):
     return support, penetration, unwanted
 
 
-def kinematic_audit(robot, pose, feet, contact):
+def kinematic_audit(robot, pose, feet, contact, *, normal=None):
     m = robot.model
     q, target, limits, reach = robot.positions(pose, feet)
     actual, com = robot.forward(q)
@@ -75,19 +100,25 @@ def kinematic_audit(robot, pose, feet, contact):
     # Extremal point of each tilted cylinder in the downward direction. For a
     # horizontal wheel axis take the midpoint of the contact line.
     support = np.empty_like(feet)
+    plane_axes = np.empty_like(feet) if normal is not None else None
     for i, row in enumerate(q):
         data.qpos[:] = row
         mj.mj_forward(m, data)
         axes = data.geom_xmat[robot.geom].reshape(4, 3, 3)[:, :, 2]
-        radial = axes*axes[:, 2:3]-[0., 0., 1.]
-        radial /= np.maximum(1e-10, np.linalg.norm(radial, axis=1, keepdims=True))
-        side = np.where(abs(axes[:, 2]) < 1e-7, 0., np.sign(axes[:, 2]))
-        support[i] = (actual[i]+robot.radius[:, None]*radial
-                      -(side*robot.half_width)[:, None]*axes)
+        if plane_axes is not None:
+            plane_axes[i] = axes
+        else:
+            radial = axes*axes[:, 2:3]-[0., 0., 1.]
+            radial /= np.maximum(1e-10, np.linalg.norm(radial, axis=1, keepdims=True))
+            side = np.where(abs(axes[:, 2]) < 1e-7, 0., np.sign(axes[:, 2]))
+            support[i] = (actual[i]+robot.radius[:, None]*radial
+                          -(side*robot.half_width)[:, None]*axes)
         touching, depth, bad = _contacts(robot, data)
         penetration.append(depth)
         other.append(bad)
         swing_hit.append(np.any(touching & ~contact[i]))
+    if plane_axes is not None:
+        support = actual + cylinder_offset(robot, plane_axes, normal)
     rim = support_inset(com[:, :2], support, contact)
     return dict(samples=len(q), min_reach_margin_m=float(reach.min()),
                 min_joint_limit_rad=float(limits.min()), max_fk_error_m=float(fk_error.max()),
@@ -98,14 +129,18 @@ def kinematic_audit(robot, pose, feet, contact):
                 swing_touch_samples=int(np.sum(swing_hit)))
 
 
-def audit_reference(robot, atlas, ref, is_pcd=False):
+def audit_reference(robot, atlas, ref, is_pcd=False, *, plane_contact=False):
     """Screen the exact reference that will be tracked, including the map."""
     try:
         validate_reference(robot, ref)
     except ValueError as exc:
         return [str(exc)], {}
-    audit = kinematic_audit(robot, ref.pose, ref.feet, ref.contact)
-    standing = ref.feet[ref.contact]
+    normal = support_normal(atlas) if plane_contact else None
+    if plane_contact and (normal is None or not ref.contact.all()):
+        return ["invalid_plane_contact"], {}
+    audit = kinematic_audit(robot, ref.pose, ref.feet, ref.contact, normal=normal)
+    standing = (plane_rim(robot, ref.pose, ref.feet, normal)[ref.contact]
+                if plane_contact else ref.feet[ref.contact])
     support = atlas.contacts(standing[:, :2])
     audit["unsupported_points"] = int(np.count_nonzero(
         (support.patch < 0) | ~np.isfinite(support.z) |
@@ -125,7 +160,7 @@ def audit_reference(robot, atlas, ref, is_pcd=False):
     return flags, audit
 
 
-def track(robot, ref, frequency=42., *, initial_state=None):
+def track(robot, ref, frequency=42., *, initial_state=None, plane_normal=None):
     """Compute torques by inverse dynamics with a regularized contact-wrench split."""
     validate_reference(robot, ref)
     if joint_margin(robot, ref.q) < LIMITS.joint_reserve_rad:
@@ -133,6 +168,12 @@ def track(robot, ref, frequency=42., *, initial_state=None):
     if not np.isfinite(frequency) or frequency <= 0:
         raise ValueError("invalid feedback frequency")
     m = robot.model
+    if plane_normal is not None:
+        plane_normal = np.asarray(plane_normal, dtype=float)
+        if (plane_normal.shape != (3,) or not np.isfinite(plane_normal).all()
+                or not np.isclose(np.linalg.norm(plane_normal), 1.) or plane_normal[2] <= 0
+                or not ref.contact.all()):
+            raise ValueError("expected one upward unit normal and continuous rolling")
     monitor = Monitor()
     stop = ""
     data = mj.MjData(m)
@@ -172,9 +213,15 @@ def track(robot, ref, frequency=42., *, initial_state=None):
         acc = ref.ddq[i]+2.*freq*(ref.dq[i]-data.qvel)+freq**2*error
         mj.mj_mulM(m, data, force, acc)
         force += data.qfrc_bias
+        if plane_normal is not None:
+            axes = data.geom_xmat[robot.geom].reshape(4, 3, 3)[:, :, 2]
+            offsets = cylinder_offset(robot, axes, plane_normal)
         for w in np.flatnonzero(ref.contact[i]):
             point = data.xpos[robot.wheels[w]].copy()
-            point[2] -= robot.radius[w]
+            if plane_normal is None:
+                point[2] -= robot.radius[w]
+            else:
+                point += offsets[w]
             mj.mj_jac(m, data, jac[w], None, point, robot.wheels[w])
         J = jac[ref.contact[i]].reshape(-1, m.nv)
         root = J[:, :6]

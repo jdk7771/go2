@@ -33,6 +33,12 @@ PYTHONPATH=src python scripts/run_mapping_demo.py --backend python --scene low_b
 
 ## 浏览器查看器
 
+第七轮规划实验另有[实验看板](web/experiments/index.html)，支持通过率对照、失败定位、逐例筛选及仿真轨迹回放。在仓库根目录运行下列命令，打开 <http://127.0.0.1:8765/web/experiments/>。数据更新方法见[看板说明](web/experiments/README.md)。
+
+```bash
+python -m http.server 8765 --bind 127.0.0.1 --directory 3d_ability
+```
+
 用浏览器打开 [web/index.html](web/index.html) 即可浏览已导出的地图。页面一次显示三维、俯视、侧剖面或 ESDF 中的一种视图，并列出场景指标和本轮优化前后的建图耗时。
 
 也可从项目根目录启动本地服务，再打开 `http://127.0.0.1:8000/`。
