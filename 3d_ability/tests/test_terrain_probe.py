@@ -75,6 +75,31 @@ class ContactGeometryTest(unittest.TestCase):
 @unittest.skipUnless(os.environ.get("M20_MJCF") and importlib.util.find_spec("mujoco"),
                      "set M20_MJCF and install MuJoCo")
 class ReferenceTest(unittest.TestCase):
+    def test_trench_has_two_slabs_and_no_floor(self):
+        import mujoco as mj
+        from m20.model import load_model
+        from m20.scenes import trench
+
+        world = trench(.14)
+        model = load_model(Path(os.environ["M20_MJCF"]), world.boxes, remove_floor=True)
+        self.assertFalse(np.any(model.geom_type == mj.mjtGeom.mjGEOM_PLANE))
+        left, right = (model.geom(f"terrain_{i}") for i in range(2))
+        self.assertAlmostEqual(left.pos[0] + left.size[0], -.07)
+        self.assertAlmostEqual(right.pos[0] - right.size[0], .07)
+
+    def test_pcd_slope_replaces_floor(self):
+        import mujoco as mj
+        from m20.model import load_pcd_hfield_model
+
+        xy = xy_grid((-.5, .5, -.5, .5), .1)
+        points = np.c_[xy, .1 * xy[:, 0]]
+        model = load_pcd_hfield_model(Path(os.environ["M20_MJCF"]), points,
+                                     (0., 0., 0.), half_xy=.4, res=.1)
+        self.assertFalse(np.any(model.geom_type == mj.mjtGeom.mjGEOM_PLANE))
+        self.assertEqual(model.nhfield, 1)
+        np.testing.assert_allclose(model.hfield_data.reshape(9, 9)[4],
+                                   np.linspace(0., 1., 9), atol=1e-6)
+
     def test_smoothing_is_bounded(self):
         from m20.simulation import smooth_rolling_z
 

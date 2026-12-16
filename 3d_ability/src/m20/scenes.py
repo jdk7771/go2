@@ -68,3 +68,13 @@ def scene(name, *, tread_m: float | None = None):
         return Scene(points, [([0., .225, .045], [.02, .025, .045])],
                      (-.65, 0., 0.), (-.05, 0., 0.))
     raise ValueError(f"unknown scene {name}")
+
+
+def trench(width: float) -> Scene:
+    """Two solid slabs separated across the entire mapped width."""
+    parts, boxes = [], []
+    for lo, hi in ((-1.5, -width/2), (width/2, 1.5)):
+        xy = xy_grid((lo, hi, -1.5, 1.5), .03)
+        parts.append(np.c_[xy, np.zeros(len(xy))])
+        boxes.append(([(lo+hi)/2, 0., -.2], [(hi-lo)/2, 1.5, .2]))
+    return Scene(np.vstack(parts), boxes, (-.85, 0., 0.), (.85, 0., 0.))

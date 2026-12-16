@@ -12,18 +12,15 @@ import numpy as np
 
 from m20.link_clearance import leg_clearance, shift_height
 from m20.map_plan import plan_screen
-from m20.model import M20, load_model
+from m20.model import M20, load_model, load_pcd_hfield_model
 from m20.plane_contact import support_normal
 from m20.safety import LIMITS
-from m20.scenes import Scene, scene
+from m20.scenes import Scene, scene, trench
 from m20.simulation import audit_reference, timed_reference, track, tracking_metrics
 from m20.spline import optimize
 from quadric_map import MapConfig, PiecewiseQuadricMap
 from quadric_map.route import Planner
 from quadric_map.scenes import sample_scenes, xy_grid
-from round2.exp2d_planner_compare import load_pcd_hfield_model
-from round3.exp3c_physical_truth import load_model_no_floor
-from round5.experiment import trench
 
 
 # Experimental minimum distance to observed points, independent of the collision audit.
@@ -110,7 +107,7 @@ def collision_model(path, name, world, center):
     if name.startswith("pcd_"):
         return load_pcd_hfield_model(path, world.points, center)
     if name.startswith("gap_"):
-        return load_model_no_floor(path, world.boxes)
+        return load_model(path, world.boxes, remove_floor=True)
     if name.startswith(("rise_", "cross_")):
         root = ET.parse(path).getroot()
         compiler = root.find("compiler[@meshdir]")

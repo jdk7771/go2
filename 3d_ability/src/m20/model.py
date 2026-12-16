@@ -5,17 +5,29 @@ import xml.etree.ElementTree as ET
 
 import mujoco as mj
 import numpy as np
+from scipy.interpolate import LinearNDInterpolator
+from scipy.ndimage import distance_transform_edt
 from scipy.spatial.transform import Rotation
 
 LEGS = ("fl", "fr", "hl", "hr")
 JOINTS = ("hipx", "hipy", "knee", "wheel")
 
 
-def load_model(path: Path, boxes=()):
-    """Keep the original free base, inertias, actuators and collision geometry."""
+def _model_xml(path: Path, remove_floor: bool) -> ET.Element:
     root = ET.parse(path).getroot()
     compiler = root.find("compiler[@meshdir]")
     compiler.set("meshdir", str((path.parent/compiler.get("meshdir")).resolve()))
+    if remove_floor:
+        world = root.find("worldbody")
+        for geom in world.findall("geom"):
+            if geom.get("type") == "plane" or "floor" in geom.get("name", "").lower():
+                world.remove(geom)
+    return root
+
+
+def load_model(path: Path, boxes=(), *, remove_floor: bool = False):
+    """Keep the M20 dynamics. Remove the floor for scenes built from separate slabs."""
+    root = _model_xml(path, remove_floor)
     world = root.find("worldbody")
     for i, (center, half_size) in enumerate(boxes):
         ET.SubElement(world, "geom", name=f"terrain_{i}", type="box",
@@ -24,6 +36,39 @@ def load_model(path: Path, boxes=()):
     model = mj.MjModel.from_xml_string(ET.tostring(root, encoding="unicode"))
     # Avoid spurious deep cylinder/box contacts at exact tangency in native CCD.
     model.opt.disableflags |= mj.mjtDisableBit.mjDSBL_NATIVECCD
+    return model
+
+
+def load_pcd_hfield_model(mjcf_path: Path, pts: np.ndarray, center, half_xy=1.6, res=0.025):
+    """Interpolate a single-height test surface in metres from the observed cloud."""
+    cx, cy, _ = center
+    nx = ny = int(round(2 * half_xy / res)) + 1
+    xs = np.linspace(cx - half_xy, cx + half_xy, nx)
+    ys = np.linspace(cy - half_xy, cy + half_xy, ny)
+    xx, yy = np.meshgrid(xs, ys)
+    mask = ((pts[:, 0] >= cx - half_xy - 0.1) & (pts[:, 0] <= cx + half_xy + 0.1) &
+            (pts[:, 1] >= cy - half_xy - 0.1) & (pts[:, 1] <= cy + half_xy + 0.1))
+    sub = pts[mask]
+    Z = LinearNDInterpolator(sub[:, :2], sub[:, 2])(np.column_stack((xx.ravel(), yy.ravel()))).reshape(ny, nx)
+    valid = np.isfinite(Z)
+    nearest = distance_transform_edt(~valid, return_distances=False, return_indices=True)
+    Z = Z[tuple(nearest)]
+    z_min, z_max = float(Z.min()), float(Z.max())
+    z_span = max(z_max - z_min, 1e-3)
+    Z_norm = (Z - z_min) / z_span
+
+    root = _model_xml(mjcf_path, remove_floor=True)
+    asset = root.find("asset")
+    if asset is None:
+        asset = ET.SubElement(root, "asset")
+    ET.SubElement(asset, "hfield", name="pcd_terrain", nrow=str(ny), ncol=str(nx),
+                  size=f"{half_xy} {half_xy} {z_span} 0.05")
+    ET.SubElement(root.find("worldbody"), "geom", name="pcd_hfield_geom", type="hfield",
+                  hfield="pcd_terrain", pos=f"{cx} {cy} {z_min}", friction="1 0.01 0.01",
+                  rgba=".45 .52 .42 1", group="0")
+    model = mj.MjModel.from_xml_string(ET.tostring(root, encoding="unicode"))
+    model.opt.disableflags |= mj.mjtDisableBit.mjDSBL_NATIVECCD
+    model.hfield_data[:] = Z_norm.ravel()
     return model
 
 
