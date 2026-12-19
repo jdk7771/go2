@@ -46,3 +46,12 @@ python -m unittest discover -s 3d_ability/tests
 - 低维粗搜索可能合并不同身体构型。自适应选择全身自由度、预测出口状态与在线重规划仍待研究。
 - 多帧建图从第一帧起连续调用 `integrate_scan`。先调用 `build` 再融合时，首帧原始点没有进入累积点集。
 - 窄沟可能被拟合为连续支撑。PCD 仿真高度场从观测点插值得到，只能检验一致性。仿真通过不能替代实机验证。
+
+## CASSR 连续落足规划（M20 复现）
+
+[cassr/](cassr/README.md) 目录包含基于 M20 轮足机器人的 **CASSR**（arXiv:2603.02989）四轮连续落足规划复现，涵盖闭式 3-DOF 解析 IK 与工作空间标定、四轮连续可达域 A\* 传播、联合安全边距 QP 提取，以及 Isaac Sim 6.2 RTX 三场景 3D 联动演示视频（见 [cassr/videos/cassr_m20_showcase.mp4](cassr/videos/cassr_m20_showcase.mp4)）。
+
+```bash
+PYTHONPATH=cassr/src python3 -m unittest discover -s cassr/tests -v
+PYTHONPATH=cassr/src python3 cassr/scripts/cassr_m20_demo.py --scenario stairs
+```
