@@ -12,7 +12,7 @@
 flowchart LR
     A["M20.urdf 参数与关节限位"] --> B["闭式 3-DOF 解析 IK<br/>(误差 < 1.5e-16 m)"]
     B --> C["四腿 IK 可达域标定<br/>W_fl, W_fr, W_hl, W_hr"]
-    D["3D 水平凸接触面集合<br/>(台阶 / 梅花桩 / 绕行桥)"] --> E["表面拓扑图 Dijkstra 启发式"]
+    D["3D 凸平面接触面集合<br/>(台阶 / 梅花桩 / 绕行桥)"] --> E["表面拓扑图 Dijkstra 启发式"]
     C --> F["四轮连续可达域 A*<br/>Minkowski 和 + 凸多边形裁剪"]
     E --> F
     F --> G["联合安全边距 QP<br/>(Chebyshev 中心 + 站姿对称 + 机身平滑)"]
@@ -30,7 +30,7 @@ flowchart LR
 | [scripts/cassr_m20_demo.py](scripts/cassr_m20_demo.py) | `stairs`、`stepping_stones`、`local_minima` 三个 M20 尺度 3D 场景与 JSON 导出入口 |
 | [scripts/benchmark_cassr_m20.py](scripts/benchmark_cassr_m20.py) | 连续 CASSR 与 5 cm 离散网格 A\* 对照基准脚本 |
 | [scripts/render_cassr_isaac_video.py](scripts/render_cassr_isaac_video.py) | Isaac Sim 6.2 RTX 渲染脚本（真实 `M20.usd` 16 关节联动 + 实时 2D 连续域小地图） |
-| [tests/test_cassr.py](tests/test_cassr.py) | FK/IK、工作空间标定、楼梯与死胡同绕行单元测试（6/6 通过） |
+| [tests/test_cassr.py](tests/test_cassr.py) | FK/IK、工作空间标定、楼梯、倾斜接触面与死胡同绕行测试 |
 | `videos/` | 已渲染的 1280×720 30fps H.264 演示视频（含三场景合集 `cassr_m20_showcase.mp4`） |
 
 ---
@@ -100,10 +100,31 @@ $$\min_{\{p_k, b_k\}} \sum_{k=1}^K \Big[ w_{\text{safe}} \|p_k - c_{\text{cheb}}
 
 ## 4. 快速运行
 
-从仓库根目录执行（仅需 Python 3.10+ 和 NumPy，无需 Isaac Sim）：
+### 带重力的梅花桩跟踪试验
+
+四轮规划器接受可表示为 `z = ax + by + c` 的凸平面。搜索仍在 XY 投影中传播可达域，高差剪枝和启发式采用各桩代表高度。提取时按实际落点的 XY 求 Z。旧版单链搜索仍限定水平面。
+
+沿用 12 块梅花桩的 XY 布局和中心高度，只调整桩顶坡度。MuJoCo 使用自由基座模型、重力和轮地接触。跟踪器从起点初始化一次，之后由关节力矩驱动。报告还包含从 CASSR 第一次上桩后的站姿初始化的一秒站立试验。
 
 ```bash
-# 运行全部 6 项单元测试
+PYTHONPATH=cassr/src:3d_ability/src OPENBLAS_NUM_THREADS=1 \
+  python3 -B cassr/scripts/run_m20_stones_mujoco.py \
+  --model "$M20_MJCF" --output outputs/cassr-stones-new \
+  --angles 0 5 10 15 -10
+```
+
+`--model` 指向 M20 MJCF，需保留其关联的网格文件。`--output` 使用新目录，生成 `report.json` 和各角度的跟踪记录。
+
+添加 `--keep-running` 可在离线仿真中记录跟踪失败并继续观察后续运动。报告保留首个故障时刻，失败轨迹仍记为失败。积分器报数值错误时保存此前有效的样本。
+
+添加 `--weight-transfer` 会保留 CASSR 落点和抬轮次序，在抬轮前调整机身位置，并使用带单向力约束的摩擦锥近似分配接触力。该选项还按 Isaac 演示在桩顶基准以下 4 cm 放置地面。力分配模型沿用世界 Z 作为竖向，MuJoCo 的接触求解使用实际地形几何。
+
+### CASSR 规划与 Isaac Sim 渲染
+
+从仓库根目录执行。规划测试仅需 Python 3.10+ 和 NumPy。
+
+```bash
+# 运行全部单元测试
 PYTHONPATH=cassr/src python3 -m unittest discover -s cassr/tests -v
 
 # 运行四轮 CASSR 规划并输出 JSON

@@ -118,6 +118,28 @@ class TestM20Cassr(unittest.TestCase):
         self.assertGreater(float(np.ptp(plan.body_rpy[:, 2])), float(np.deg2rad(30.0)))
         self.assertLess(plan.max_ik_error, 1.0e-4)
 
+    def test_quadruped_lands_on_inclined_planes(self) -> None:
+        surfaces = [ContactSurface.rectangle(0, (0., 0., 0.), (1.05, 1.05))]
+        for i in range(1, 5):
+            x = .525 + .36*(i-.5)
+            top = ContactSurface.rectangle(i, (x, 0., .11*i), (.34, 1.05))
+            vertices = top.vertices.copy()
+            vertices[:, 2] += .15 * (vertices[:, 0]-x)
+            surfaces.append(ContactSurface(i, vertices))
+        surfaces.append(ContactSurface.rectangle(5, (2.49, 0., .44), (1.05, 1.05)))
+        planner = QuadrupedCASSRPlanner(
+            surfaces, config=QuadrupedCASSRConfig(yaw_deltas=(0.,), max_steps=50, timeout_s=3.))
+        plan = planner.plan((0., 0.), (2.40, 0., .44))
+        self.assertTrue(plan.success)
+        inclined_landings = 0
+        for k, (effector, sid) in enumerate(zip(plan.swing_effectors, plan.swing_surface_ids), 1):
+            if 0 < sid < 5:
+                point = plan.wheel_contacts[k, M20_EFFECTORS.index(effector)]
+                center_x = .525 + .36*(sid-.5)
+                self.assertAlmostEqual(point[2], .11*sid + .15*(point[0]-center_x), places=10)
+                inclined_landings += 1
+        self.assertGreater(inclined_landings, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

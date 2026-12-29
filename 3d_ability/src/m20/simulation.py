@@ -160,8 +160,9 @@ def audit_reference(robot, atlas, ref, is_pcd=False, *, plane_contact=False):
     return flags, audit
 
 
-def track(robot, ref, frequency=42., *, initial_state=None, plane_normal=None):
-    """Compute torques by inverse dynamics with a regularized contact-wrench split."""
+def track(robot, ref, frequency=42., *, initial_state=None, plane_normal=None,
+          stop_on_tracking_failure=True, contact_friction=None):
+    """Apply inverse dynamics with an optional unilateral world-Z friction pyramid."""
     validate_reference(robot, ref)
     if joint_margin(robot, ref.q) < LIMITS.joint_reserve_rad:
         raise ValueError("reference joint reserve")
@@ -176,6 +177,7 @@ def track(robot, ref, frequency=42., *, initial_state=None, plane_normal=None):
             raise ValueError("expected one upward unit normal and continuous rolling")
     monitor = Monitor()
     stop = ""
+    first_faults = {}
     data = mj.MjData(m)
     if initial_state is not None:
         q0, dq0 = initial_state
@@ -202,6 +204,18 @@ def track(robot, ref, frequency=42., *, initial_state=None, plane_normal=None):
     # Shared closed-loop frequency (rad/s) for critically damped acceleration feedback.
     freq = frequency
     regularizer = np.eye(6)*1.e-6
+    if contact_friction is not None:
+        if not np.isfinite(contact_friction) or contact_friction <= 0:
+            raise ValueError("contact_friction must be positive and finite")
+        from scipy.optimize import nnls
+
+        # The four rays span an inscribed pyramid, with nonnegative normal force.
+        # Use world Z for this nominal horizontal contact model.
+        rays = np.array([[contact_friction, -contact_friction, 0., 0.],
+                         [0., 0., contact_friction, -contact_friction],
+                         [1., 1., 1., 1.]])
+        force_maps = {k: np.kron(np.eye(k), rays) for k in (3, 4)}
+    n = 0
     for i in range(nq):
         mj.mj_step1(m, data)
         if (data.warning.number.any() or not np.isfinite(data.qpos).all()
@@ -225,7 +239,15 @@ def track(robot, ref, frequency=42., *, initial_state=None, plane_normal=None):
             mj.mj_jac(m, data, jac[w], None, point, robot.wheels[w])
         J = jac[ref.contact[i]].reshape(-1, m.nv)
         root = J[:, :6]
-        ground = root @ np.linalg.solve(root.T @ root+regularizer, force[:6])
+        if contact_friction is None:
+            ground = root @ np.linalg.solve(root.T @ root+regularizer, force[:6])
+        else:
+            cone = force_maps[len(J)//3]
+            matrix = root.T @ cone
+            columns = matrix.shape[1]
+            weights, _ = nnls(np.vstack((matrix, 1.e-3*np.eye(columns))),
+                              np.r_[force[:6], np.zeros(columns)])
+            ground = cone @ weights
         tau = force[6:]-J[:, 6:].T @ ground
         if not np.isfinite(tau).all():
             raise FloatingPointError(f"nonfinite control at sample {i}")
@@ -235,6 +257,10 @@ def track(robot, ref, frequency=42., *, initial_state=None, plane_normal=None):
         if (data.warning.number.any() or not np.isfinite(data.qpos).all()
                 or not np.isfinite(data.qvel).all() or not np.isfinite(data.qacc).all()
                 or abs(data.time - (i+1)*m.opt.timestep) > 1e-8):
+            if not stop_on_tracking_failure and n:
+                stop = "integration_fault"
+                first_faults.setdefault(stop, i)
+                break
             raise FloatingPointError(f"MuJoCo integration fault at sample {i}")
         # Contacts and link frames here still refer to the pre-integration pose.
         for k, ct in enumerate(data.contact):
@@ -253,6 +279,7 @@ def track(robot, ref, frequency=42., *, initial_state=None, plane_normal=None):
         lateral[i] /= np.maximum(normal_load[i], 1.e-9)
         if not np.isfinite(lateral[i]).all() or not np.isfinite(normal_load[i]).all():
             raise FloatingPointError(f"invalid contact forces at sample {i}")
+        n = i+1
         stop = monitor.observe(normal_load[i], bool(np.any(motors[i] != tau)), m.opt.timestep)
         if other[i]:
             stop = "unexpected_contact"
@@ -263,11 +290,14 @@ def track(robot, ref, frequency=42., *, initial_state=None, plane_normal=None):
         elif np.linalg.norm(error[:3]) > LIMITS.position_error_m:
             stop = "position_error"
         if stop:
-            break
-    n = i+1
+            first_faults.setdefault(stop, i)
+            if stop_on_tracking_failure:
+                break
+            stop = ""
     return dict(q=q[:n], dq=dq[:n], motors=motors[:n], measured=measured[:n],
                 normal_load=normal_load[:n], lateral=lateral[:n],
-                other=other[:n], depth=depth[:n], stop_reason=stop)
+                other=other[:n], depth=depth[:n], stop_reason=stop,
+                first_faults=first_faults)
 
 
 def tracking_metrics(robot, ref, out):
@@ -307,6 +337,9 @@ def tracking_metrics(robot, ref, out):
                 max_penetration_m=float(out["depth"].max()),
                 saturation_samples=int(saturation.any(axis=1).sum()))
     metrics["tracking_flags"] = assess_tracking(metrics)
+    for fault in out.get("first_faults", {}):
+        if fault not in metrics["tracking_flags"]:
+            metrics["tracking_flags"].append(fault)
     metrics["passed"] = not metrics["tracking_flags"]
     metrics["screening"] = LIMITS.report()
     return metrics

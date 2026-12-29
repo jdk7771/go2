@@ -392,7 +392,7 @@ class QuadrupedCASSRPlanner:
         best: ContactSurface | None = None
         best_dist = float("inf")
         for s in self.surfaces:
-            if z is not None and abs(s.height - z) > 0.05:
+            if z is not None and abs(s.height_at(xy) - z) > 0.05:
                 continue
             if _point_in_convex_polygon(xy, s.footprint, tolerance=1.0e-5):
                 return s
@@ -414,6 +414,8 @@ class QuadrupedCASSRPlanner:
         eff_i = self._eff_index[eff]
         next_cycle_idx = (node.next_cycle_idx + 1) % len(self.config.effector_cycle)
         prev_surface_id = node.surface_ids[eff_i]
+        # Use representative patch heights in the coarse 2-D search. The
+        # extractor evaluates the plane at each actual foothold.
         prev_surface_z = self._surfaces_by_id[prev_surface_id].height
         other_heights = [self._surfaces_by_id[node.surface_ids[j]].height for j in range(4) if j != eff_i]
         other_min_z = min(other_heights)
@@ -532,7 +534,7 @@ class QuadrupedCASSRPlanner:
             else:
                 surf = self._find_surface_for_point(xy, z_hint)
             xy_clamped = _project_point_to_polygon(xy, surf.footprint)
-            init_wheels[eff] = np.asarray((xy_clamped[0], xy_clamped[1], surf.height), dtype=float)
+            init_wheels[eff] = np.r_[xy_clamped, surf.height_at(xy_clamped)]
             init_sids.append(surf.surface_id)
 
         geodesic = self._build_surface_geodesic(target) if self.config.use_surface_graph_heuristic else None
@@ -852,7 +854,7 @@ class QuadrupedCASSRPlanner:
         for k in range(num_steps + 1):
             for j in range(4):
                 wp_xy = _wheel_pos_at(swing_xy, k, j)
-                z_h = self._surfaces_by_id[path[k].surface_ids[j]].height
+                z_h = self._surfaces_by_id[path[k].surface_ids[j]].height_at(wp_xy)
                 wheel_contacts[k, j] = (wp_xy[0], wp_xy[1], z_h)
             if k >= 1:
                 eff_i = swing_eff_indices[k - 1]

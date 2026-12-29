@@ -29,7 +29,7 @@ import itertools
 import math
 import time
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -254,22 +254,32 @@ def _chebyshev_center(polygon: np.ndarray) -> tuple[np.ndarray, float]:
 
 @dataclass(frozen=True, slots=True)
 class ContactSurface:
-    """A convex horizontal contact patch in world coordinates."""
+    """A convex planar patch represented by its XY footprint and height function."""
 
     surface_id: str | int
     vertices: np.ndarray
     name: str | None = None
+    _center: np.ndarray = field(init=False, repr=False, compare=False)
+    _gradient: np.ndarray = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         vertices = _as_float_array(self.vertices, 3, "surface vertices")
-        if np.ptp(vertices[:, 2]) > 1.0e-7:
-            raise CassrError("contact surfaces must be horizontal for the M20 planner")
         footprint = _ensure_ccw(vertices[:, :2], "surface footprint")
         if len(footprint) != len(vertices):
-            # Collinear points are safe to discard, but retain the corresponding
-            # height and use the cleaned 2-D hull for all subsequent operations.
             footprint = _convex_hull(vertices[:, :2])
-        object.__setattr__(self, "vertices", np.column_stack((footprint, np.full(len(footprint), float(vertices[0, 2])))))
+        center = vertices.mean(axis=0)
+        if np.ptp(vertices[:, 2]) <= 1.0e-7:
+            center[2] = vertices[0, 2]
+            gradient = np.zeros(2)
+        else:
+            xy = vertices[:, :2] - center[:2]
+            dz = vertices[:, 2] - center[2]
+            gradient, _, rank, _ = np.linalg.lstsq(xy, dz, rcond=None)
+            if rank != 2 or np.max(abs(xy @ gradient - dz)) > 1.0e-7:
+                raise CassrError("contact surface must be a planar height function")
+        object.__setattr__(self, "_center", center)
+        object.__setattr__(self, "_gradient", gradient)
+        object.__setattr__(self, "vertices", np.column_stack((footprint, self.height_at(footprint))))
 
     @classmethod
     def rectangle(
@@ -288,7 +298,16 @@ class ContactSurface:
 
     @property
     def height(self) -> float:
-        return float(self.vertices[0, 2])
+        """Representative height at the center of the input vertices, in metres."""
+        return float(self._center[2])
+
+    @property
+    def inclined(self) -> bool:
+        return bool(np.any(self._gradient))
+
+    def height_at(self, xy: np.ndarray) -> np.ndarray | np.float64:
+        """Evaluate the world height in metres at XY coordinates on the plane."""
+        return self.height + (np.asarray(xy) - self._center[:2]) @ self._gradient
 
     @property
     def footprint(self) -> np.ndarray:
@@ -298,7 +317,7 @@ class ContactSurface:
         footprint = _inset_polygon(self.footprint, clearance)
         if len(footprint) < 3:
             return None
-        vertices = np.column_stack((footprint, np.full(len(footprint), self.height)))
+        vertices = np.column_stack((footprint, self.height_at(footprint)))
         return ContactSurface(self.surface_id, vertices, self.name)
 
 
@@ -409,6 +428,8 @@ class CASSRPlanner:
     ) -> None:
         if not surfaces:
             raise CassrError("at least one contact surface is required")
+        if any(surface.inclined for surface in surfaces):
+            raise CassrError("the legacy single-chain planner requires horizontal surfaces")
         self.config = config or CASSRConfig()
         if isinstance(reachability, Reachability):
             self.reachability = {
